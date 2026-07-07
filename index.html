@@ -1,0 +1,2743 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <!-- PWA подключение -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#3b82f6">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    
+    <!-- Регистрация Service Worker -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', function() {
+                navigator.serviceWorker.register('sw.js')
+                    .then(function(registration) {
+                        console.log('✅ Service Worker зарегистрирован:', registration.scope);
+                    })
+                    .catch(function(error) {
+                        console.log('❌ Ошибка регистрации SW:', error);
+                    });
+            });
+        }
+    </script>
+
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>Проверка ЗУ</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 2.5vmin;
+            -webkit-text-size-adjust: 100%;
+            touch-action: manipulation;
+            font-size: calc(14px + 0.3vw);
+            background: #f8fafc;
+            color: #1e293b;
+            padding-bottom: 10vmin;
+        }
+        .step {
+            display: none;
+            padding: 2.5vmin;
+            border: 1px solid #e2e8f0;
+            border-radius: 1.5vmin;
+            margin-bottom: 2vmin;
+            background: #ffffff;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+        }
+        .active {
+            display: block;
+        }
+        h2 {
+            font-size: calc(18px + 0.5vw);
+            margin-bottom: 2vmin;
+            color: #0f172a;
+        }
+        h3 {
+            font-size: calc(15px + 0.3vw);
+            margin: 2vmin 0 1vmin 0;
+            color: #1e293b;
+        }
+        input, select, button, textarea {
+            margin: 1.5vmin 0;
+            padding: 2.5vmin;
+            width: 100%;
+            box-sizing: border-box;
+            font-size: calc(14px + 0.3vw);
+            min-height: 10vmin;
+            border: 1px solid #cbd5e1;
+            border-radius: 1vmin;
+            background: #ffffff;
+            transition: border-color 0.2s;
+            -webkit-appearance: none;
+            appearance: none;
+            font-family: inherit;
+        }
+        textarea {
+            min-height: 8vmin;
+            resize: vertical;
+        }
+        input:focus, select:focus, textarea:focus {
+            border-color: #3b82f6;
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        }
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            font-weight: 500;
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+        button:active {
+            transform: scale(0.97);
+        }
+        .btn-danger {
+            background: #ef4444;
+        }
+        .btn-danger:active {
+            background: #dc2626;
+        }
+        .btn-success {
+            background: #22c55e;
+        }
+        .btn-success:active {
+            background: #16a34a;
+        }
+        .btn-warning {
+            background: #f59e0b;
+        }
+        .btn-warning:active {
+            background: #d97706;
+        }
+        .btn-outline {
+            background: transparent;
+            color: #3b82f6;
+            border: 2px solid #3b82f6;
+        }
+        .btn-outline:active {
+            background: #3b82f6;
+            color: white;
+        }
+        .btn-sm {
+            padding: 1vmin 2vmin;
+            min-height: auto;
+            width: auto;
+            font-size: calc(11px + 0.2vw);
+        }
+        .button-group {
+            display: flex;
+            gap: 2vmin;
+            margin-top: 2vmin;
+            flex-wrap: wrap;
+        }
+        .button-group button {
+            flex: 1;
+            min-width: 100px;
+            padding: 2vmin;
+        }
+
+        .card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1.5vmin;
+            padding: 2vmin;
+            margin-bottom: 2vmin;
+        }
+        .card-title {
+            font-weight: 600;
+            font-size: calc(15px + 0.3vw);
+            margin-bottom: 1.5vmin;
+            display: flex;
+            align-items: center;
+            gap: 1vmin;
+            flex-wrap: wrap;
+        }
+        .badge-blue {
+            background: #dbeafe;
+            color: #1d4ed8;
+            padding: 0.3vmin 1.5vmin;
+            border-radius: 2vmin;
+            font-size: calc(10px + 0.2vw);
+        }
+        .badge-green {
+            background: #dcfce7;
+            color: #16a34a;
+            padding: 0.3vmin 1.5vmin;
+            border-radius: 2vmin;
+            font-size: calc(10px + 0.2vw);
+        }
+        .badge-red {
+            background: #fee2e2;
+            color: #dc2626;
+            padding: 0.3vmin 1.5vmin;
+            border-radius: 2vmin;
+            font-size: calc(10px + 0.2vw);
+        }
+
+        .calc-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2vmin;
+            margin-bottom: 1.5vmin;
+            align-items: center;
+        }
+        .calc-row label {
+            min-width: 120px;
+            font-size: calc(13px + 0.2vw);
+            color: #475569;
+            flex: 1 1 120px;
+        }
+        .calc-row input {
+            flex: 2 1 100px;
+            min-height: 7vmin;
+            padding: 1.5vmin;
+            margin: 0;
+            width: auto;
+        }
+        .calc-row .norm-value {
+            font-size: calc(11px + 0.2vw);
+            color: #64748b;
+            padding: 1vmin 2vmin;
+            background: #f8fafc;
+            border-radius: 1vmin;
+            border: 1px dashed #cbd5e1;
+        }
+        .status-badge {
+            padding: 0.5vmin 2vmin;
+            border-radius: 2vmin;
+            font-size: calc(11px + 0.2vw);
+            font-weight: 600;
+            display: inline-block;
+        }
+        .status-pass {
+            background: #dcfce7;
+            color: #16a34a;
+        }
+        .status-fail {
+            background: #fee2e2;
+            color: #dc2626;
+        }
+        .status-pending {
+            background: #fef3c7;
+            color: #d97706;
+        }
+
+        .check-item {
+            border: 1px solid #e2e8f0;
+            border-radius: 1vmin;
+            padding: 2vmin;
+            margin-bottom: 2vmin;
+            background: #f8fafc;
+            transition: background 0.2s;
+        }
+        .check-item.passed {
+            border-left: 4px solid #22c55e;
+            background: #f0fdf4;
+        }
+        .check-item.failed {
+            border-left: 4px solid #ef4444;
+            background: #fef2f2;
+        }
+        .check-item.pending {
+            border-left: 4px solid #f59e0b;
+        }
+        .check-header {
+            display: flex;
+            align-items: flex-start;
+            gap: 2vmin;
+            flex-wrap: wrap;
+        }
+        .check-header .check-info {
+            flex: 1;
+            min-width: 120px;
+        }
+        .check-header .check-info .check-name {
+            font-weight: 600;
+            font-size: calc(15px + 0.3vw);
+        }
+        .check-header .check-info .check-desc {
+            font-size: calc(11px + 0.2vw);
+            color: #64748b;
+            margin-top: 0.5vmin;
+        }
+        .check-header .check-actions {
+            display: flex;
+            gap: 1vmin;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .check-header .check-actions button {
+            min-height: auto;
+            padding: 1.5vmin 2vmin;
+            width: auto;
+            font-size: calc(10px + 0.3vw);
+            flex: 0 1 auto;
+        }
+
+        .check-photos-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2vmin;
+            margin-top: 1vmin;
+        }
+        .check-photo-item {
+            position: relative;
+            width: 25%;
+            min-width: 60px;
+            max-width: 100px;
+            aspect-ratio: 1 / 1;
+            border-radius: 1vmin;
+            overflow: hidden;
+            border: 1px solid #e2e8f0;
+            background: #f1f5f9;
+        }
+        .check-photo-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            cursor: pointer;
+        }
+        .check-photo-delete {
+            position: absolute;
+            top: 0;
+            right: 0;
+            background: rgba(239, 68, 68, 0.85);
+            color: white;
+            border: none;
+            border-radius: 0 0 0 1vmin;
+            width: 5vmin;
+            height: 5vmin;
+            min-width: 22px;
+            min-height: 22px;
+            font-size: calc(11px + 0.2vw);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+        .check-photo-save {
+            position: absolute;
+            bottom: 0;
+            right: 0;
+            background: rgba(59, 130, 246, 0.85);
+            color: white;
+            border: none;
+            border-radius: 1vmin 0 0 0;
+            width: 5vmin;
+            height: 5vmin;
+            min-width: 22px;
+            min-height: 22px;
+            font-size: calc(11px + 0.2vw);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+        .camera-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 8vmin;
+            height: 8vmin;
+            min-width: 40px;
+            min-height: 40px;
+            font-size: calc(16px + 0.5vw);
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+        }
+        .photo-count-badge {
+            background: #3b82f6;
+            color: white;
+            border-radius: 2vmin;
+            padding: 0.5vmin 2vmin;
+            font-size: calc(10px + 0.2vw);
+            display: inline-block;
+            margin-bottom: 1vmin;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 2000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+        }
+        .modal-content {
+            background-color: #ffffff;
+            margin: 20% auto;
+            padding: 3vmin;
+            border: 1px solid #e2e8f0;
+            border-radius: 1.5vmin;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        .modal-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 2vmin;
+            margin-top: 3vmin;
+        }
+        .modal-buttons button {
+            flex: 1;
+            padding: 2vmin;
+        }
+        .modal-cancel {
+            background: #ef4444;
+        }
+        .modal-cancel:active {
+            background: #dc2626;
+        }
+        .modal-scroll {
+            max-height: 70vh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        #saveIndicator {
+            position: fixed;
+            bottom: 10px;
+            right: 10px;
+            background: #22c55e;
+            color: white;
+            padding: 6px 14px;
+            border-radius: 2vmin;
+            opacity: 0;
+            transition: opacity 0.4s;
+            z-index: 3000;
+            font-size: calc(11px + 0.2vw);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+            pointer-events: none;
+        }
+
+        .object-list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 2vmin;
+            border-bottom: 1px solid #e2e8f0;
+            flex-wrap: wrap;
+            gap: 1vmin;
+        }
+        .object-list-item .name {
+            font-weight: 500;
+            flex: 1;
+        }
+        .object-list-item .date {
+            color: #94a3b8;
+            font-size: calc(10px + 0.2vw);
+        }
+        .object-list-item .actions {
+            display: flex;
+            gap: 1vmin;
+        }
+        .object-list-item .actions button {
+            min-height: auto;
+            padding: 1vmin 2vmin;
+            width: auto;
+            font-size: calc(10px + 0.2vw);
+        }
+
+        .calc-buttons-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1vmin;
+            margin: 1vmin 0;
+        }
+        .calc-buttons-row button {
+            flex: 0 1 auto;
+            min-height: auto;
+            padding: 0.8vmin 2vmin;
+            width: auto;
+            font-size: calc(10px + 0.2vw);
+        }
+
+        .share-modal .modal-content {
+            max-width: 420px;
+        }
+        .share-modal .share-buttons {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 2vmin;
+            justify-content: center;
+            margin: 2vmin 0;
+        }
+        .share-modal .share-buttons button {
+            flex: 0 1 auto;
+            min-width: 80px;
+            padding: 2vmin 3vmin;
+            font-size: calc(13px + 0.3vw);
+            border-radius: 2vmin;
+        }
+
+        .photo-quality-modal {
+            display: none;
+            position: fixed;
+            z-index: 9999 !important;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            align-items: center;
+            justify-content: center;
+        }
+        .photo-quality-modal.active {
+            display: flex;
+        }
+        .photo-quality-modal .modal-content {
+            background: #ffffff;
+            border-radius: 2vmin;
+            padding: 4vmin;
+            max-width: 380px;
+            width: 92%;
+            margin: 0 auto;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
+            position: relative;
+            z-index: 10000;
+        }
+        .photo-quality-modal .modal-content h3 {
+            text-align: center;
+            font-size: calc(17px + 0.5vw);
+            margin-bottom: 2vmin;
+        }
+        .photo-quality-modal .modal-content .quality-option {
+            display: block;
+            margin: 1.5vmin 0;
+            padding: 2vmin;
+            border: 1px solid #ddd;
+            border-radius: 1vmin;
+            cursor: pointer;
+            background: #f9fafb;
+            transition: border-color 0.2s;
+        }
+        .photo-quality-modal .modal-content .quality-option.selected {
+            border: 2px solid #22c55e;
+            background: #f0fdf4;
+        }
+        .photo-quality-modal .modal-content .quality-option input[type="radio"] {
+            width: auto;
+            min-height: auto;
+            margin-right: 2vmin;
+            transform: scale(1.3);
+        }
+        .photo-quality-modal .modal-content .quality-option .label {
+            font-weight: 500;
+        }
+        .photo-quality-modal .modal-content .quality-option .desc {
+            font-size: calc(11px + 0.2vw);
+            color: #666;
+            margin-left: 5vmin;
+            display: block;
+        }
+        .photo-quality-modal .modal-buttons {
+            display: flex;
+            gap: 2vmin;
+            margin-top: 3vmin;
+        }
+        .photo-quality-modal .modal-buttons button {
+            flex: 1;
+            padding: 2.5vmin;
+            font-size: calc(14px + 0.3vw);
+            border-radius: 1vmin;
+            border: none;
+            cursor: pointer;
+            font-weight: 500;
+            min-height: auto;
+        }
+        .photo-quality-modal .modal-buttons .btn-confirm {
+            background: #22c55e;
+            color: white;
+        }
+        .photo-quality-modal .modal-buttons .btn-confirm:active {
+            background: #16a34a;
+        }
+        .photo-quality-modal .modal-buttons .btn-cancel {
+            background: #ef4444;
+            color: white;
+        }
+        .photo-quality-modal .modal-buttons .btn-cancel:active {
+            background: #dc2626;
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 2vmin; }
+            .check-header { flex-direction: column; }
+            .check-header .check-actions { width: 100%; justify-content: flex-start; }
+            .check-photo-item { min-width: 55px; max-width: 85px; }
+            .button-group button { min-width: 70px; padding: 2vmin; }
+            .modal-content { margin: 30% auto; width: 95%; }
+            .calc-row { flex-direction: column; align-items: stretch; }
+            .calc-row label { min-width: auto; }
+            .calc-row input { width: 100%; }
+            .calc-row .norm-value { font-size: calc(10px + 0.2vw); padding: 0.8vmin 1.5vmin; }
+            .check-header .check-actions button { font-size: calc(9px + 0.3vw); padding: 1.2vmin 1.5vmin; }
+        }
+        @media (max-width: 400px) {
+            .check-photo-item { min-width: 45px; max-width: 70px; }
+            .check-header .check-actions button { font-size: calc(8px + 0.3vw); padding: 1vmin 1.2vmin; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="saveIndicator">💾 Сохранено</div>
+
+    <div id="connectionStatus" style="position:fixed;top:10px;right:10px;padding:4px 12px;border-radius:2vmin;font-size:10px;z-index:3000;background:#22c55e;color:white;opacity:0;transition:opacity 0.4s;">🟢 Онлайн</div>
+    
+    <!-- Модальное окно подтверждения -->
+    <div id="confirmModal" class="modal">
+        <div class="modal-content">
+            <p id="modalMessage">Вы уверены?</p>
+            <div class="modal-buttons">
+                <button id="confirmYes" class="btn-success">Да</button>
+                <button id="confirmNo" class="modal-cancel">Нет</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно с сообщением -->
+    <div id="messageModal" class="modal">
+        <div class="modal-content">
+            <p id="messageModalText"></p>
+            <div class="modal-buttons">
+                <button id="messageModalOk" class="btn-success">OK</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для шаринга -->
+    <div id="shareModal" class="modal share-modal">
+        <div class="modal-content">
+            <p id="shareModalText" style="margin-bottom:2vmin; font-weight:500;">📤 Файл готов</p>
+            <div class="share-buttons">
+                <button onclick="shareFileVia('share')" style="background:#3b82f6;flex:2;">📤 Поделиться</button>
+                <button onclick="shareFileVia('telegram')" style="background:#0088cc;">📱 Telegram</button>
+                <button onclick="shareFileVia('whatsapp')" style="background:#25D366;">💬 WhatsApp</button>
+                <button onclick="shareFileVia('download')" style="background:#22c55e;">💾 Скачать</button>
+            </div>
+            <button onclick="closeShareModal()" class="btn-outline" style="margin-top:2vmin;">Закрыть</button>
+        </div>
+    </div>
+
+    <!-- ШАГ 1: ОБЪЕКТ -->
+    <div id="step1" class="step active">
+        <h2>📋 Объект проверки</h2>
+        <input type="text" id="objectName" placeholder="Название объекта">
+        <input type="text" id="objectAddress" placeholder="Адрес объекта">
+        <input type="text" id="inspectorName" placeholder="ФИО проверяющего">
+        <input type="date" id="inspectionDate">
+
+        <div class="button-group">
+            <button onclick="startNewInspection()" class="btn-success">➕ Новая проверка</button>
+            <button onclick="loadSavedInspections()" class="btn-outline">📂 Загрузить</button>
+        </div>
+    </div>
+
+    <!-- ШАГ 2: ПРОВЕРКИ -->
+    <div id="step2" class="step">
+        <h2>🔍 Проверка ЗУ</h2>
+        <div style="background:#e3f2fd; padding:2vmin; border-radius:1vmin; margin-bottom:2vmin;">
+            <strong>Объект:</strong> <span id="currentObjectDisplay">—</span>
+        </div>
+
+        <div id="checklistContainer" class="checklist-container"></div>
+
+        <div class="button-group">
+            <button onclick="exportInspection()" class="btn-success">📤 Экспорт Excel</button>
+            <button onclick="saveInspection()" class="btn-warning">💾 Сохранить</button>
+            <button onclick="goToStep1()" class="btn-outline">← Назад</button>
+        </div>
+    </div>
+
+    <!-- Модальное окно выбора качества фото (ИСПРАВЛЕННОЕ - поверх всего) -->
+    <div id="photoQualityModal" class="photo-quality-modal">
+        <div class="modal-content">
+            <h3>📸 Качество фото</h3>
+            <p style="text-align:center;font-size:13px;color:#666;margin-bottom:2vmin;">Рекомендуется среднее качество</p>
+            <div id="photoQualityOptions">
+                <label class="quality-option selected" data-quality="high">
+                    <input type="radio" name="photoQuality" value="high" checked>
+                    <span class="label">🟢 Высокое качество</span>
+                    <span class="desc">95% | ~100 фото | Для печати</span>
+                </label>
+                <label class="quality-option" data-quality="medium">
+                    <input type="radio" name="photoQuality" value="medium">
+                    <span class="label">🟡 Среднее качество (РЕКОМЕНДУЕТСЯ)</span>
+                    <span class="desc">85% | ~200 фото | Оптимально</span>
+                </label>
+                <label class="quality-option" data-quality="low">
+                    <input type="radio" name="photoQuality" value="low">
+                    <span class="label">🔴 Эконом режим</span>
+                    <span class="desc">70% | ~400 фото | Экономия места</span>
+                </label>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn-confirm" id="photoQualityConfirm">📷 Сделать фото</button>
+                <button class="btn-cancel" id="photoQualityCancel">Отмена</button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        // ============================================================
+        //  1. НОРМАТИВЫ
+        // ============================================================
+
+        const NORMS = {
+            rzu: { max: 4, unit: 'Ом', label: 'Сопротивление ЗУ' },
+            rho: { min: 0, unit: 'Ом·м', label: 'Удельное сопротивление грунта' },
+            section: {
+                vertical_steel: { min: 16, unit: 'мм', label: 'Вертикальный стержень (сталь)' },
+                vertical_cu: { min: 12, unit: 'мм', label: 'Вертикальный стержень (медь)' },
+                horizontal_steel: { min: 90, unit: 'мм²', label: 'Горизонтальная полоса (сталь)' },
+                horizontal_cu: { min: 50, unit: 'мм²', label: 'Горизонтальная полоса (медь)' },
+                pe_cu_protected: { min: 2.5, unit: 'мм²', label: 'PE (Cu) с защитой' },
+                pe_cu_unprotected: { min: 4, unit: 'мм²', label: 'PE (Cu) без защиты' },
+                pen_cu: { min: 10, unit: 'мм²', label: 'PEN (Cu)' },
+                pen_al: { min: 16, unit: 'мм²', label: 'PEN (Al)' },
+                earth_cu: { min: 6, unit: 'мм²', label: 'Заземляющий проводник к ГЗШ (Cu)' },
+                earth_steel: { min: 50, unit: 'мм²', label: 'Заземляющий проводник к ГЗШ (сталь)' },
+            }
+        };
+
+        const CHECKLIST_TEMPLATE = [
+            { id: 'zu_1', name: 'Наличие заземляющего устройства', description: 'ЗУ выполнено по проекту (п.542.1.1)' },
+            { id: 'zu_2', name: 'Материал заземлителей', description: 'Чёрная сталь без покрытия запрещена (Табл.54.1)' },
+            { id: 'zu_3', name: 'Диаметр вертикальных электродов', description: 'Сталь ≥16 мм, Медь ≥12 мм (Табл.54.1)',
+                hasCalc: true, calcType: 'vertical_diameter' },
+            { id: 'zu_4', name: 'Сечение горизонтальных проводников', description: 'Сталь ≥90 мм², Медь ≥50 мм² (Табл.54.1)',
+                hasCalc: true, calcType: 'horizontal_section' },
+            { id: 'zu_5', name: 'Толщина горизонтальных проводников', description: 'Сталь ≥3 мм, Медь ≥2 мм (Табл.54.1)',
+                hasCalc: true, calcType: 'horizontal_thickness' },
+            { id: 'zu_6', name: 'Качество соединений', description: 'Сварка, опрессовка или зажимы. Вязальная проволока запрещена' },
+            { id: 'zu_7', name: 'Глубина заложения', description: 'Верхний край заземлителя на глубине ≥0,5 м' },
+            { id: 'zu_8', name: 'Наличие главной заземляющей шины (ГЗШ)',
+                description: 'Установлена в доступном месте (п.542.4.1)' },
+            { id: 'zu_9', name: 'Сечение заземляющего проводника к ГЗШ',
+                description: 'Cu ≥6 мм², сталь ≥50 мм². Al запрещён (п.542.3.1)', hasCalc: true,
+                calcType: 'earth_conductor' },
+            { id: 'zu_10', name: 'Сечение защитных проводников (PE)',
+                description: 'Cu ≥2,5 мм² (с защитой) / ≥4 мм² (без защиты) (п.543.1.3)', hasCalc: true,
+                calcType: 'pe_conductor' },
+            { id: 'zu_11', name: 'Сечение PEN-проводника', description: 'Cu ≥10 мм², Al ≥16 мм² (п.543.4.1)',
+                hasCalc: true, calcType: 'pen_conductor' },
+            { id: 'zu_12', name: 'Цветовая маркировка PE-проводников', description: 'Жёлто-зелёный (п.545.1.3)' },
+            { id: 'zu_13', name: 'Непрерывность цепи заземления', description: 'Нет обрывов, металлосвязь ≤0,05 Ом (п.8.4.9)' },
+            { id: 'zu_14', name: 'Отдельные ответвления для каждого корпуса',
+                description: 'Последовательное включение запрещено (п.1.7.144 ПУЭ)' },
+            { id: 'zu_15', name: 'Защита сварных швов от коррозии', description: 'Покрыты битумом или антикоррозийным составом' },
+            { id: 'zu_16', name: 'Выравнивание потенциалов (сторонние части)',
+                description: 'Металлоконструкции подключены к ГЗШ (п.9.4.2)' },
+            { id: 'zu_17', name: 'Наличие УЗО на розетки 30 мА', description: 'Для наружных установок обязательно (п.1.7.151 ПУЭ)' },
+            { id: 'zu_18', name: 'Отсутствие алюминиевых проводников в земле',
+                description: 'Алюминий в земле запрещён (п.542.3.1)' },
+            { id: 'zu_19', name: 'Исполнительная схема ЗУ', description: 'Схема соответствует фактическому монтажу' },
+            { id: 'zu_20', name: 'Акт на скрытые работы', description: 'Подписан, есть фото до засыпки (п.С.5.1)' },
+            // Измерения
+            { id: 'meas_1', name: 'Сопротивление заземляющего устройства (Rзу)',
+                description: 'Для сети 380/220 В Rзу ≤ 4 Ом (ПУЭ п.1.7.101)', hasCalc: true, calcType: 'rzu' },
+            { id: 'meas_2', name: 'Удельное сопротивление грунта (ρ)',
+                description: 'Измеряется методом ВЭЗ (ГОСТ Р 58882-2026 п.Б.2.3)', hasCalc: true, calcType: 'rho' },
+            { id: 'meas_3', name: 'Сопротивление повторного заземления PEN',
+                description: 'При 380 В ≤ 30 Ом (ПУЭ п.1.7.103)', hasCalc: true, calcType: 'pen_repeat' },
+        ];
+
+        // ============================================================
+        //  2. ХРАНИЛИЩЕ
+        // ============================================================
+
+        let currentInspection = {
+            id: null,
+            objectName: '',
+            objectAddress: '',
+            inspectorName: '',
+            inspectionDate: '',
+            checks: {},
+            created: null,
+            updated: null,
+        };
+
+        let db = null;
+        let shareFileData = null;
+        let shareFileName = '';
+
+        // ============================================================
+        //  3. INDEXEDDB
+        // ============================================================
+
+        function initDB() {
+            return new Promise((resolve) => {
+                const request = indexedDB.open('GroundingCheckAppDB', 2);
+                request.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('inspections')) {
+                        db.createObjectStore('inspections', { keyPath: 'id' });
+                    }
+                };
+                request.onsuccess = (e) => {
+                    db = e.target.result;
+                    resolve(db);
+                };
+                request.onerror = () => resolve(null);
+            });
+        }
+
+        function saveInspectionToDB(inspection) {
+            return new Promise((resolve) => {
+                if (!db) { resolve(false); return; }
+                try {
+                    const tx = db.transaction('inspections', 'readwrite');
+                    const store = tx.objectStore('inspections');
+                    const data = JSON.parse(JSON.stringify(inspection));
+                    data.updated = new Date().toISOString();
+                    if (!data.created) data.created = data.updated;
+                    const request = store.put(data);
+                    request.onsuccess = () => resolve(true);
+                    request.onerror = () => resolve(false);
+                } catch (e) {
+                    console.error('Save error:', e);
+                    resolve(false);
+                }
+            });
+        }
+
+        function loadInspectionsFromDB() {
+            return new Promise((resolve) => {
+                if (!db) { resolve([]); return; }
+                try {
+                    const tx = db.transaction('inspections', 'readonly');
+                    const store = tx.objectStore('inspections');
+                    const request = store.getAll();
+                    request.onsuccess = () => resolve(request.result);
+                    request.onerror = () => resolve([]);
+                } catch (e) {
+                    console.error('Load error:', e);
+                    resolve([]);
+                }
+            });
+        }
+
+        function deleteInspectionFromDB(id) {
+            return new Promise((resolve) => {
+                if (!db) { resolve(false); return; }
+                try {
+                    const tx = db.transaction('inspections', 'readwrite');
+                    const store = tx.objectStore('inspections');
+                    const request = store.delete(id);
+                    request.onsuccess = () => resolve(true);
+                    request.onerror = () => resolve(false);
+                } catch (e) {
+                    console.error('Delete error:', e);
+                    resolve(false);
+                }
+            });
+        }
+
+        // ============================================================
+        //  4. ФОТО
+        // ============================================================
+
+        function compressImage(dataUrl, maxWidth = 1200, quality = 0.85) {
+            return new Promise((resolve) => {
+                const img = new Image();
+                img.onload = () => {
+                    try {
+                        const canvas = document.createElement('canvas');
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > maxWidth) {
+                            const ratio = maxWidth / width;
+                            width = maxWidth;
+                            height = height * ratio;
+                        }
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.imageSmoothingEnabled = true;
+                        ctx.imageSmoothingQuality = 'high';
+                        ctx.drawImage(img, 0, 0, width, height);
+                        resolve(canvas.toDataURL('image/jpeg', quality));
+                    } catch (e) {
+                        resolve(dataUrl);
+                    }
+                };
+                img.onerror = () => resolve(dataUrl);
+                img.src = dataUrl;
+            });
+        }
+
+        // ============================================================
+        //  4. ФОТО (ИСПРАВЛЕННАЯ ВЕРСИЯ)
+        // ============================================================
+
+        let pendingPhotoCheckId = null;
+
+        function takePhotoForCheck(checkId) {
+            pendingPhotoCheckId = checkId;
+            const modal = document.getElementById('photoQualityModal');
+            modal.classList.add('active');
+            
+            // Сбрасываем выбор на среднее качество
+            const options = modal.querySelectorAll('.quality-option');
+            options.forEach(opt => {
+                opt.classList.remove('selected');
+                const radio = opt.querySelector('input[type="radio"]');
+                if (radio && radio.value === 'medium') {
+                    opt.classList.add('selected');
+                    radio.checked = true;
+                }
+            });
+        }
+
+        // Обработчик выбора качества в модальном окне
+        document.addEventListener('click', function(e) {
+            const target = e.target.closest('.quality-option');
+            if (target) {
+                const modal = document.getElementById('photoQualityModal');
+                modal.querySelectorAll('.quality-option').forEach(opt => opt.classList.remove('selected'));
+                target.classList.add('selected');
+                const radio = target.querySelector('input[type="radio"]');
+                if (radio) radio.checked = true;
+            }
+        });
+
+        // Подтверждение фото
+        document.getElementById('photoQualityConfirm').onclick = function() {
+            const modal = document.getElementById('photoQualityModal');
+            modal.classList.remove('active');
+            
+            const selected = modal.querySelector('input[name="photoQuality"]:checked');
+            const quality = selected ? parseFloat(selected.value === 'high' ? 0.95 : selected.value === 'medium' ? 0.85 : 0.70) : 0.85;
+            const checkId = pendingPhotoCheckId;
+            if (!checkId) return;
+
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = 'image/*';
+            input.capture = 'environment';
+
+            input.onchange = async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                try {
+                    const reader = new FileReader();
+                    reader.onload = async (ev) => {
+                        const compressed = await compressImage(ev.target.result, 1200, quality);
+
+                        if (!currentInspection.checks[checkId]) {
+                            currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+                        }
+                        if (!currentInspection.checks[checkId].photos) {
+                            currentInspection.checks[checkId].photos = [];
+                        }
+
+                        const photos = currentInspection.checks[checkId].photos;
+                        const photoNumber = photos.length + 1;
+                        const safeCheckId = checkId.replace(/[^a-zA-Z0-9]/g, '_');
+                        const filename = `${currentInspection.objectName || 'object'}_${safeCheckId}_${photoNumber}.jpg`;
+
+                        photos.push({
+                            id: Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+                            dataUrl: compressed,
+                            filename: filename,
+                        });
+
+                        currentInspection.checks[checkId].photos = photos;
+                        currentInspection.updated = new Date().toISOString();
+
+                        updatePhotoSection(checkId);
+                        saveInspectionToDB(currentInspection);
+                    };
+                    reader.readAsDataURL(file);
+                } catch (err) {
+                    showMessage('Ошибка: ' + err.message);
+                }
+            };
+            input.click();
+            pendingPhotoCheckId = null;
+        };
+
+        // Отмена фото
+        document.getElementById('photoQualityCancel').onclick = function() {
+            document.getElementById('photoQualityModal').classList.remove('active');
+            pendingPhotoCheckId = null;
+        };
+
+        // Закрытие по клику на фон
+        document.getElementById('photoQualityModal').onclick = function(e) {
+            if (e.target === this) {
+                this.classList.remove('active');
+                pendingPhotoCheckId = null;
+            }
+        };
+
+        function deletePhoto(checkId, photoId) {
+            if (!confirm('Удалить это фото?')) return;
+
+            const photos = currentInspection.checks[checkId]?.photos || [];
+            const idx = photos.findIndex(p => p.id === photoId);
+            if (idx !== -1) {
+                photos.splice(idx, 1);
+                if (photos.length === 0 && currentInspection.checks[checkId]) {
+                    delete currentInspection.checks[checkId].photos;
+                }
+                currentInspection.updated = new Date().toISOString();
+                updatePhotoSection(checkId);
+                saveInspectionToDB(currentInspection);
+                showMessage('Фото удалено');
+            }
+        }
+
+        function savePhotoToGallery(dataUrl, filename) {
+            if (navigator.share) {
+                fetch(dataUrl)
+                    .then(res => res.blob())
+                    .then(blob => {
+                        const file = new File([blob], filename, { type: 'image/jpeg' });
+                        navigator.share({ files: [file], title: 'Сохранить фото' }).catch(() => downloadPhoto(dataUrl,
+                        filename));
+                    })
+                    .catch(() => downloadPhoto(dataUrl, filename));
+            } else {
+                downloadPhoto(dataUrl, filename);
+            }
+        }
+
+        function downloadPhoto(dataUrl, filename) {
+            const a = document.createElement('a');
+            a.href = dataUrl;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            showMessage('Фото сохранено');
+        }
+
+        function viewFullPhoto(dataUrl) {
+            const modal = document.createElement('div');
+            modal.className = 'modal';
+            modal.style.display = 'block';
+            modal.style.backgroundColor = 'rgba(0,0,0,0.9)';
+
+            const img = document.createElement('img');
+            img.src = dataUrl;
+            img.style.maxWidth = '95%';
+            img.style.maxHeight = '95%';
+            img.style.position = 'absolute';
+            img.style.top = '50%';
+            img.style.left = '50%';
+            img.style.transform = 'translate(-50%, -50%)';
+            img.style.borderRadius = '1vmin';
+
+            modal.appendChild(img);
+            modal.onclick = () => modal.remove();
+            document.body.appendChild(modal);
+        }
+
+        function updatePhotoSection(checkId) {
+            const item = document.querySelector(`.check-item[data-check-id="${checkId}"]`);
+            if (!item) return;
+
+            const oldPhotos = item.querySelector('.check-photos');
+            if (oldPhotos) oldPhotos.remove();
+
+            const photos = currentInspection.checks[checkId]?.photos || [];
+            if (photos.length === 0) return;
+
+            const photoSection = document.createElement('div');
+            photoSection.className = 'check-photos';
+
+            const badge = document.createElement('span');
+            badge.className = 'photo-count-badge';
+            badge.textContent = `${photos.length} фото`;
+            photoSection.appendChild(badge);
+
+            const grid = document.createElement('div');
+            grid.className = 'check-photos-grid';
+
+            photos.forEach(photo => {
+                const pItem = document.createElement('div');
+                pItem.className = 'check-photo-item';
+
+                const img = document.createElement('img');
+                img.src = photo.dataUrl;
+                img.onclick = () => viewFullPhoto(photo.dataUrl);
+
+                const delBtn = document.createElement('button');
+                delBtn.textContent = '✗';
+                delBtn.className = 'check-photo-delete';
+                delBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deletePhoto(checkId, photo.id);
+                };
+
+                const saveBtn = document.createElement('button');
+                saveBtn.textContent = '💾';
+                saveBtn.className = 'check-photo-save';
+                saveBtn.title = 'Сохранить в галерею';
+                saveBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    savePhotoToGallery(photo.dataUrl, photo.filename);
+                };
+
+                pItem.appendChild(img);
+                pItem.appendChild(delBtn);
+                pItem.appendChild(saveBtn);
+                grid.appendChild(pItem);
+            });
+
+            photoSection.appendChild(grid);
+            item.appendChild(photoSection);
+        }
+
+        // ============================================================
+        //  5. РАСЧЁТЫ
+        // ============================================================
+
+        function calculateRzu(value) {
+            const norm = NORMS.rzu.max;
+            const status = value <= norm ? 'pass' : 'fail';
+            return { value, norm, unit: NORMS.rzu.unit, status, label: NORMS.rzu.label };
+        }
+
+        function calculateRho(value) {
+            return { value, norm: '— (справочно)', unit: 'Ом·м', status: 'pass', label: 'Удельное сопротивление грунта' };
+        }
+
+        function calculatePenRepeat(value) {
+            const norm = 30;
+            const status = value <= norm ? 'pass' : 'fail';
+            return { value, norm, unit: 'Ом', status, label: 'Повторное заземление PEN' };
+        }
+
+        function calculateVerticalDiameter(value, material) {
+            const norm = material === 'steel' ? 16 : 12;
+            const label = material === 'steel' ? 'Вертикальный стержень (сталь)' : 'Вертикальный стержень (медь)';
+            const status = value >= norm ? 'pass' : 'fail';
+            return { value, norm, unit: 'мм', status, label };
+        }
+
+        function calculateHorizontalSection(value, material) {
+            const norm = material === 'steel' ? 90 : 50;
+            const label = material === 'steel' ? 'Горизонтальная полоса (сталь)' : 'Горизонтальная полоса (медь)';
+            const status = value >= norm ? 'pass' : 'fail';
+            return { value, norm, unit: 'мм²', status, label };
+        }
+
+        function calculateHorizontalThickness(value, material) {
+            const norm = material === 'steel' ? 3 : 2;
+            const label = material === 'steel' ? 'Толщина полосы (сталь)' : 'Толщина полосы (медь)';
+            const status = value >= norm ? 'pass' : 'fail';
+            return { value, norm, unit: 'мм', status, label };
+        }
+
+        function calculateEarthConductor(value, material) {
+            if (material === 'al') return { value, norm: 'ЗАПРЕЩЁН', unit: '—', status: 'fail',
+                label: 'Алюминий в земле запрещён' };
+            const norm = material === 'cu' ? 6 : 50;
+            const label = material === 'cu' ? 'Заземляющий проводник к ГЗШ (Cu)' : 'Заземляющий проводник к ГЗШ (сталь)';
+            const status = value >= norm ? 'pass' : 'fail';
+            return { value, norm, unit: 'мм²', status, label };
+        }
+
+        function calculatePEConductor(value, protected_) {
+            const norm = protected_ ? 2.5 : 4;
+            const label = protected_ ? 'PE (Cu) с защитой' : 'PE (Cu) без защиты';
+            const status = value >= norm ? 'pass' : 'fail';
+            return { value, norm, unit: 'мм²', status, label };
+        }
+
+        function calculatePENConductor(value, material) {
+            const norm = material === 'cu' ? 10 : 16;
+            const label = material === 'cu' ? 'PEN (Cu)' : 'PEN (Al)';
+            const status = value >= norm ? 'pass' : 'fail';
+            return { value, norm, unit: 'мм²', status, label };
+        }
+
+        // ============================================================
+        //  6. РЕНДЕРИНГ
+        // ============================================================
+
+        function renderChecklist() {
+            const container = document.getElementById('checklistContainer');
+            container.innerHTML = '';
+
+            document.getElementById('currentObjectDisplay').textContent =
+                currentInspection.objectName || 'Без названия';
+
+            CHECKLIST_TEMPLATE.forEach(check => {
+                const checkData = currentInspection.checks[check.id] || { status: 'pending', comment: '',
+                    photos: [], values: {} };
+                const status = checkData.status || 'pending';
+                const photos = checkData.photos || [];
+                const values = checkData.values || {};
+
+                const item = document.createElement('div');
+                item.className = `check-item ${status}`;
+                item.dataset.checkId = check.id;
+
+                const header = document.createElement('div');
+                header.className = 'check-header';
+
+                const info = document.createElement('div');
+                info.className = 'check-info';
+                info.innerHTML = `
+                    <div class="check-name">${check.name}</div>
+                    <div class="check-desc">${check.description}</div>
+                `;
+                header.appendChild(info);
+
+                const actions = document.createElement('div');
+                actions.className = 'check-actions';
+
+                const passBtn = document.createElement('button');
+                passBtn.textContent = '✅ Годен';
+                passBtn.className = 'btn-success';
+                passBtn.onclick = () => setCheckStatus(check.id, 'pass');
+
+                const failBtn = document.createElement('button');
+                failBtn.textContent = '❌ Брак';
+                failBtn.className = 'btn-danger';
+                failBtn.onclick = () => setCheckStatus(check.id, 'fail');
+
+                const pendingBtn = document.createElement('button');
+                pendingBtn.textContent = '⏳ Не проверено';
+                pendingBtn.className = 'btn-outline';
+                pendingBtn.onclick = () => setCheckStatus(check.id, 'pending');
+
+                actions.appendChild(passBtn);
+                actions.appendChild(failBtn);
+                actions.appendChild(pendingBtn);
+
+                const cameraBtn = document.createElement('button');
+                cameraBtn.textContent = `📷 ${photos.length > 0 ? photos.length : ''}`;
+                cameraBtn.className = 'btn-warning';
+                cameraBtn.onclick = () => takePhotoForCheck(check.id);
+                actions.appendChild(cameraBtn);
+
+                header.appendChild(actions);
+                item.appendChild(header);
+
+                if (check.hasCalc && check.calcType) {
+                    const calcDiv = document.createElement('div');
+                    calcDiv.style.cssText = 'margin: 1.5vmin 0; padding: 1.5vmin; background: #f1f5f9; border-radius: 1vmin;';
+                    calcDiv.id = `calc_block_${check.id}`;
+                    calcDiv.innerHTML = buildCalcContent(check.calcType, values, check.id);
+                    item.appendChild(calcDiv);
+                }
+
+                const statusDiv = document.createElement('div');
+                statusDiv.className = 'check-status';
+                const statusMap = {
+                    'pass': { cls: 'status-pass', label: '✅ Годен' },
+                    'fail': { cls: 'status-fail', label: '❌ Брак' },
+                    'pending': { cls: 'status-pending', label: '⏳ Не проверено' },
+                };
+                const st = statusMap[status] || statusMap.pending;
+                statusDiv.innerHTML = `
+                    <span class="status-badge ${st.cls}">${st.label}</span>
+                    <span style="font-size:11px;color:#94a3b8;">Фото: ${photos.length}</span>
+                `;
+                item.appendChild(statusDiv);
+
+                const resultDiv = document.createElement('div');
+                resultDiv.className = 'check-result';
+                const textarea = document.createElement('textarea');
+                textarea.placeholder = 'Комментарий...';
+                textarea.value = checkData.comment || '';
+                textarea.oninput = (e) => {
+                    if (!currentInspection.checks[check.id]) {
+                        currentInspection.checks[check.id] = { status: 'pending', comment: '', photos: [],
+                            values: {} };
+                    }
+                    currentInspection.checks[check.id].comment = e.target.value;
+                    currentInspection.updated = new Date().toISOString();
+                    saveInspectionToDB(currentInspection);
+                };
+                resultDiv.appendChild(textarea);
+                item.appendChild(resultDiv);
+
+                if (photos.length > 0) {
+                    const photoSection = buildPhotoSection(check.id, photos);
+                    item.appendChild(photoSection);
+                }
+
+                container.appendChild(item);
+            });
+        }
+
+        function buildPhotoSection(checkId, photos) {
+            const photoSection = document.createElement('div');
+            photoSection.className = 'check-photos';
+
+            const badge = document.createElement('span');
+            badge.className = 'photo-count-badge';
+            badge.textContent = `${photos.length} фото`;
+            photoSection.appendChild(badge);
+
+            const grid = document.createElement('div');
+            grid.className = 'check-photos-grid';
+
+            photos.forEach(photo => {
+                const pItem = document.createElement('div');
+                pItem.className = 'check-photo-item';
+
+                const img = document.createElement('img');
+                img.src = photo.dataUrl;
+                img.onclick = () => viewFullPhoto(photo.dataUrl);
+
+                const delBtn = document.createElement('button');
+                delBtn.textContent = '✗';
+                delBtn.className = 'check-photo-delete';
+                delBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    deletePhoto(checkId, photo.id);
+                };
+
+                const saveBtn = document.createElement('button');
+                saveBtn.textContent = '💾';
+                saveBtn.className = 'check-photo-save';
+                saveBtn.title = 'Сохранить в галерею';
+                saveBtn.onclick = (e) => {
+                    e.stopPropagation();
+                    savePhotoToGallery(photo.dataUrl, photo.filename);
+                };
+
+                pItem.appendChild(img);
+                pItem.appendChild(delBtn);
+                pItem.appendChild(saveBtn);
+                grid.appendChild(pItem);
+            });
+
+            photoSection.appendChild(grid);
+            return photoSection;
+        }
+
+        // ============================================================
+        //  7. ПОСТРОЕНИЕ КОНТЕНТА РАСЧЁТНОГО БЛОКА
+        // ============================================================
+
+        function buildCalcContent(calcType, values, checkId) {
+            let html = '';
+
+            switch (calcType) {
+                case 'rzu':
+                    html = `
+                        <div class="calc-row">
+                            <label>Измеренное Rзу (Ом):</label>
+                            <input type="number" step="0.01" id="calc_rzu_${checkId}" value="${values.rzu || ''}" placeholder="0.00">
+                            <span class="norm-value">Норма: ≤ ${NORMS.rzu.max} Ом</span>
+                        </div>
+                        <div id="calc_rzu_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                case 'rho':
+                    html = `
+                        <div class="calc-row">
+                            <label>Удельное сопротивление ρ (Ом·м):</label>
+                            <input type="number" step="0.1" id="calc_rho_${checkId}" value="${values.rho || ''}" placeholder="0.0">
+                            <span class="norm-value">Справочное значение</span>
+                        </div>
+                        <div id="calc_rho_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                case 'pen_repeat':
+                    html = `
+                        <div class="calc-row">
+                            <label>Сопротивление PEN повторного (Ом):</label>
+                            <input type="number" step="0.1" id="calc_pen_${checkId}" value="${values.pen || ''}" placeholder="0.0">
+                            <span class="norm-value">Норма: ≤ 30 Ом</span>
+                        </div>
+                        <div id="calc_pen_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                case 'vertical_diameter':
+                    html = `
+                        <div class="calc-row">
+                            <label>Диаметр (мм):</label>
+                            <input type="number" step="0.5" id="calc_vert_${checkId}" value="${values.vert || ''}" placeholder="0.0">
+                            <span class="norm-value">Сталь ≥16 мм | Медь ≥12 мм</span>
+                        </div>
+                        <div class="calc-buttons-row">
+                            <button class="btn-sm btn-outline" data-calc="vert" data-val="16" data-check="${checkId}">Сталь 16 мм</button>
+                            <button class="btn-sm btn-outline" data-calc="vert" data-val="12" data-check="${checkId}">Медь 12 мм</button>
+                            <button class="btn-sm btn-outline" data-calc="vert" data-val="20" data-check="${checkId}">20 мм</button>
+                            <button class="btn-sm btn-outline" data-calc="vert" data-val="25" data-check="${checkId}">25 мм</button>
+                        </div>
+                        <div id="calc_vert_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                case 'horizontal_section':
+                    html = `
+                        <div class="calc-row">
+                            <label>Сечение полосы (мм²):</label>
+                            <input type="number" step="1" id="calc_hor_sec_${checkId}" value="${values.hor_sec || ''}" placeholder="0">
+                            <span class="norm-value">Сталь ≥90 мм² | Медь ≥50 мм²</span>
+                        </div>
+                        <div class="calc-buttons-row">
+                            <button class="btn-sm btn-outline" data-calc="hor_sec" data-val="90" data-check="${checkId}">Сталь 90 мм²</button>
+                            <button class="btn-sm btn-outline" data-calc="hor_sec" data-val="50" data-check="${checkId}">Медь 50 мм²</button>
+                            <button class="btn-sm btn-outline" data-calc="hor_sec" data-val="120" data-check="${checkId}">120 мм²</button>
+                        </div>
+                        <div id="calc_hor_sec_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                case 'horizontal_thickness':
+                    html = `
+                        <div class="calc-row">
+                            <label>Толщина полосы (мм):</label>
+                            <input type="number" step="0.1" id="calc_hor_thick_${checkId}" value="${values.hor_thick || ''}" placeholder="0.0">
+                            <span class="norm-value">Сталь ≥3 мм | Медь ≥2 мм</span>
+                        </div>
+                        <div class="calc-buttons-row">
+                            <button class="btn-sm btn-outline" data-calc="hor_thick" data-val="3" data-check="${checkId}">Сталь 3 мм</button>
+                            <button class="btn-sm btn-outline" data-calc="hor_thick" data-val="2" data-check="${checkId}">Медь 2 мм</button>
+                            <button class="btn-sm btn-outline" data-calc="hor_thick" data-val="4" data-check="${checkId}">4 мм</button>
+                        </div>
+                        <div id="calc_hor_thick_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                case 'earth_conductor':
+                    html = `
+                        <div class="calc-row">
+                            <label>Сечение проводника к ГЗШ (мм²):</label>
+                            <input type="number" step="0.5" id="calc_earth_${checkId}" value="${values.earth || ''}" placeholder="0.0">
+                            <span class="norm-value">Cu ≥6 мм² | Сталь ≥50 мм² | Al ЗАПРЕЩЁН</span>
+                        </div>
+                        <div class="calc-buttons-row">
+                            <button class="btn-sm btn-outline" data-calc="earth" data-val="6" data-check="${checkId}">Cu 6 мм²</button>
+                            <button class="btn-sm btn-outline" data-calc="earth" data-val="10" data-check="${checkId}">Cu 10 мм²</button>
+                            <button class="btn-sm btn-outline" data-calc="earth" data-val="50" data-check="${checkId}">Сталь 50 мм²</button>
+                        </div>
+                        <div id="calc_earth_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                case 'pe_conductor':
+                    html = `
+                        <div class="calc-row">
+                            <label>Сечение PE-проводника (мм²):</label>
+                            <input type="number" step="0.1" id="calc_pe_${checkId}" value="${values.pe || ''}" placeholder="0.0">
+                            <span class="norm-value">С защитой ≥2,5 мм² | Без защиты ≥4 мм²</span>
+                        </div>
+                        <div class="calc-buttons-row">
+                            <button class="btn-sm btn-outline" data-calc="pe" data-val="2.5" data-check="${checkId}">2,5 мм² (с защитой)</button>
+                            <button class="btn-sm btn-outline" data-calc="pe" data-val="4" data-check="${checkId}">4 мм² (без защиты)</button>
+                            <button class="btn-sm btn-outline" data-calc="pe" data-val="6" data-check="${checkId}">6 мм²</button>
+                        </div>
+                        <div id="calc_pe_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                case 'pen_conductor':
+                    html = `
+                        <div class="calc-row">
+                            <label>Сечение PEN-проводника (мм²):</label>
+                            <input type="number" step="0.5" id="calc_pen_cond_${checkId}" value="${values.pen_cond || ''}" placeholder="0.0">
+                            <span class="norm-value">Cu ≥10 мм² | Al ≥16 мм²</span>
+                        </div>
+                        <div class="calc-buttons-row">
+                            <button class="btn-sm btn-outline" data-calc="pen_cond" data-val="10" data-check="${checkId}">Cu 10 мм²</button>
+                            <button class="btn-sm btn-outline" data-calc="pen_cond" data-val="16" data-check="${checkId}">Al 16 мм²</button>
+                            <button class="btn-sm btn-outline" data-calc="pen_cond" data-val="25" data-check="${checkId}">25 мм²</button>
+                        </div>
+                        <div id="calc_pen_cond_result_${checkId}" style="margin-top:0.5vmin;"></div>
+                    `;
+                    break;
+                default:
+                    html = `<span style="color:#94a3b8;">Расчётный блок не настроен</span>`;
+            }
+
+            return html;
+        }
+
+        // ============================================================
+        //  8. ОБНОВЛЕНИЕ РЕЗУЛЬТАТА РАСЧЁТА
+        // ============================================================
+
+        function updateCalcResult(checkId, calcType, value) {
+            const resultDiv = document.getElementById(`calc_${calcType}_result_${checkId}`);
+            if (!resultDiv) return;
+
+            let result = null;
+
+            switch (calcType) {
+                case 'rzu':
+                    result = calculateRzu(value);
+                    break;
+                case 'rho':
+                    result = calculateRho(value);
+                    break;
+                case 'pen':
+                    result = calculatePenRepeat(value);
+                    break;
+                case 'vert':
+                    const vertSteel = calculateVerticalDiameter(value, 'steel');
+                    const vertCu = calculateVerticalDiameter(value, 'cu');
+                    resultDiv.innerHTML = `
+                        <div style="display:flex; gap:2vmin; flex-wrap:wrap;">
+                            <span class="status-badge ${vertSteel.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Сталь: ${vertSteel.status === 'pass' ? '✅' : '❌'} ${vertSteel.value} мм (норма ≥${vertSteel.norm} мм)
+                            </span>
+                            <span class="status-badge ${vertCu.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Медь: ${vertCu.status === 'pass' ? '✅' : '❌'} ${vertCu.value} мм (норма ≥${vertCu.norm} мм)
+                            </span>
+                        </div>
+                    `;
+                    if (!currentInspection.checks[checkId]) {
+                        currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+                    }
+                    currentInspection.checks[checkId].values.vert = value;
+                    const isPass = vertSteel.status === 'pass' || vertCu.status === 'pass';
+                    currentInspection.checks[checkId].values._calcStatus = isPass ? 'pass' : 'fail';
+                    if (isPass && currentInspection.checks[checkId].status === 'pending') {
+                        currentInspection.checks[checkId].status = 'pass';
+                    } else if (!isPass) {
+                        currentInspection.checks[checkId].status = 'fail';
+                    }
+                    currentInspection.updated = new Date().toISOString();
+                    saveInspectionToDB(currentInspection);
+                    updateStatusBadge(checkId);
+                    return;
+                case 'hor_sec':
+                    const hsSteel = calculateHorizontalSection(value, 'steel');
+                    const hsCu = calculateHorizontalSection(value, 'cu');
+                    resultDiv.innerHTML = `
+                        <div style="display:flex; gap:2vmin; flex-wrap:wrap;">
+                            <span class="status-badge ${hsSteel.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Сталь: ${hsSteel.status === 'pass' ? '✅' : '❌'} ${hsSteel.value} мм² (норма ≥${hsSteel.norm} мм²)
+                            </span>
+                            <span class="status-badge ${hsCu.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Медь: ${hsCu.status === 'pass' ? '✅' : '❌'} ${hsCu.value} мм² (норма ≥${hsCu.norm} мм²)
+                            </span>
+                        </div>
+                    `;
+                    if (!currentInspection.checks[checkId]) {
+                        currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+                    }
+                    currentInspection.checks[checkId].values.hor_sec = value;
+                    const isPass2 = hsSteel.status === 'pass' || hsCu.status === 'pass';
+                    currentInspection.checks[checkId].values._calcStatus = isPass2 ? 'pass' : 'fail';
+                    if (isPass2 && currentInspection.checks[checkId].status === 'pending') {
+                        currentInspection.checks[checkId].status = 'pass';
+                    } else if (!isPass2) {
+                        currentInspection.checks[checkId].status = 'fail';
+                    }
+                    currentInspection.updated = new Date().toISOString();
+                    saveInspectionToDB(currentInspection);
+                    updateStatusBadge(checkId);
+                    return;
+                case 'hor_thick':
+                    const htSteel = calculateHorizontalThickness(value, 'steel');
+                    const htCu = calculateHorizontalThickness(value, 'cu');
+                    resultDiv.innerHTML = `
+                        <div style="display:flex; gap:2vmin; flex-wrap:wrap;">
+                            <span class="status-badge ${htSteel.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Сталь: ${htSteel.status === 'pass' ? '✅' : '❌'} ${htSteel.value} мм (норма ≥${htSteel.norm} мм)
+                            </span>
+                            <span class="status-badge ${htCu.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Медь: ${htCu.status === 'pass' ? '✅' : '❌'} ${htCu.value} мм (норма ≥${htCu.norm} мм)
+                            </span>
+                        </div>
+                    `;
+                    if (!currentInspection.checks[checkId]) {
+                        currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+                    }
+                    currentInspection.checks[checkId].values.hor_thick = value;
+                    const isPass3 = htSteel.status === 'pass' || htCu.status === 'pass';
+                    currentInspection.checks[checkId].values._calcStatus = isPass3 ? 'pass' : 'fail';
+                    if (isPass3 && currentInspection.checks[checkId].status === 'pending') {
+                        currentInspection.checks[checkId].status = 'pass';
+                    } else if (!isPass3) {
+                        currentInspection.checks[checkId].status = 'fail';
+                    }
+                    currentInspection.updated = new Date().toISOString();
+                    saveInspectionToDB(currentInspection);
+                    updateStatusBadge(checkId);
+                    return;
+                case 'earth':
+                    const ecCu = calculateEarthConductor(value, 'cu');
+                    const ecSteel = calculateEarthConductor(value, 'steel');
+                    resultDiv.innerHTML = `
+                        <div style="display:flex; gap:2vmin; flex-wrap:wrap;">
+                            <span class="status-badge ${ecCu.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Cu: ${ecCu.status === 'pass' ? '✅' : '❌'} ${ecCu.value} мм² (норма ≥${ecCu.norm} мм²)
+                            </span>
+                            <span class="status-badge ${ecSteel.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Сталь: ${ecSteel.status === 'pass' ? '✅' : '❌'} ${ecSteel.value} мм² (норма ≥${ecSteel.norm} мм²)
+                            </span>
+                            <span class="status-badge status-fail">Al: ❌ ЗАПРЕЩЁН</span>
+                        </div>
+                    `;
+                    if (!currentInspection.checks[checkId]) {
+                        currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+                    }
+                    currentInspection.checks[checkId].values.earth = value;
+                    const isPass4 = ecCu.status === 'pass' || ecSteel.status === 'pass';
+                    currentInspection.checks[checkId].values._calcStatus = isPass4 ? 'pass' : 'fail';
+                    if (isPass4 && currentInspection.checks[checkId].status === 'pending') {
+                        currentInspection.checks[checkId].status = 'pass';
+                    } else if (!isPass4) {
+                        currentInspection.checks[checkId].status = 'fail';
+                    }
+                    currentInspection.updated = new Date().toISOString();
+                    saveInspectionToDB(currentInspection);
+                    updateStatusBadge(checkId);
+                    return;
+                case 'pe':
+                    const peProtected = calculatePEConductor(value, true);
+                    const peUnprotected = calculatePEConductor(value, false);
+                    resultDiv.innerHTML = `
+                        <div style="display:flex; gap:2vmin; flex-wrap:wrap;">
+                            <span class="status-badge ${peProtected.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                С защитой: ${peProtected.status === 'pass' ? '✅' : '❌'} ${peProtected.value} мм² (норма ≥${peProtected.norm} мм²)
+                            </span>
+                            <span class="status-badge ${peUnprotected.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Без защиты: ${peUnprotected.status === 'pass' ? '✅' : '❌'} ${peUnprotected.value} мм² (норма ≥${peUnprotected.norm} мм²)
+                            </span>
+                        </div>
+                    `;
+                    if (!currentInspection.checks[checkId]) {
+                        currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+                    }
+                    currentInspection.checks[checkId].values.pe = value;
+                    const isPass5 = peProtected.status === 'pass' || peUnprotected.status === 'pass';
+                    currentInspection.checks[checkId].values._calcStatus = isPass5 ? 'pass' : 'fail';
+                    if (isPass5 && currentInspection.checks[checkId].status === 'pending') {
+                        currentInspection.checks[checkId].status = 'pass';
+                    } else if (!isPass5) {
+                        currentInspection.checks[checkId].status = 'fail';
+                    }
+                    currentInspection.updated = new Date().toISOString();
+                    saveInspectionToDB(currentInspection);
+                    updateStatusBadge(checkId);
+                    return;
+                case 'pen_cond':
+                    const pcCu = calculatePENConductor(value, 'cu');
+                    const pcAl = calculatePENConductor(value, 'al');
+                    resultDiv.innerHTML = `
+                        <div style="display:flex; gap:2vmin; flex-wrap:wrap;">
+                            <span class="status-badge ${pcCu.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Cu: ${pcCu.status === 'pass' ? '✅' : '❌'} ${pcCu.value} мм² (норма ≥${pcCu.norm} мм²)
+                            </span>
+                            <span class="status-badge ${pcAl.status === 'pass' ? 'status-pass' : 'status-fail'}">
+                                Al: ${pcAl.status === 'pass' ? '✅' : '❌'} ${pcAl.value} мм² (норма ≥${pcAl.norm} мм²)
+                            </span>
+                        </div>
+                    `;
+                    if (!currentInspection.checks[checkId]) {
+                        currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+                    }
+                    currentInspection.checks[checkId].values.pen_cond = value;
+                    const isPass6 = pcCu.status === 'pass' || pcAl.status === 'pass';
+                    currentInspection.checks[checkId].values._calcStatus = isPass6 ? 'pass' : 'fail';
+                    if (isPass6 && currentInspection.checks[checkId].status === 'pending') {
+                        currentInspection.checks[checkId].status = 'pass';
+                    } else if (!isPass6) {
+                        currentInspection.checks[checkId].status = 'fail';
+                    }
+                    currentInspection.updated = new Date().toISOString();
+                    saveInspectionToDB(currentInspection);
+                    updateStatusBadge(checkId);
+                    return;
+                default:
+                    return;
+            }
+
+            if (result) {
+                const statusClass = result.status === 'pass' ? 'status-pass' : 'status-fail';
+                const statusText = result.status === 'pass' ? '✅ Соответствует' : '❌ Не соответствует';
+                resultDiv.innerHTML = `
+                    <span class="status-badge ${statusClass}">${statusText}</span>
+                    <span style="margin-left:1vmin;font-size:12px;color:#64748b;">
+                        ${result.value} ${result.unit} (норма: ≤ ${result.norm} ${result.unit})
+                    </span>
+                `;
+
+                if (!currentInspection.checks[checkId]) {
+                    currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+                }
+                const keyMap = { 'rzu': 'rzu', 'rho': 'rho', 'pen': 'pen' };
+                const key = keyMap[calcType] || calcType;
+                currentInspection.checks[checkId].values[key] = value;
+                currentInspection.checks[checkId].values._calcStatus = result.status;
+                if (result.status === 'pass' && currentInspection.checks[checkId].status === 'pending') {
+                    currentInspection.checks[checkId].status = 'pass';
+                } else if (result.status === 'fail') {
+                    currentInspection.checks[checkId].status = 'fail';
+                }
+                currentInspection.updated = new Date().toISOString();
+                saveInspectionToDB(currentInspection);
+                updateStatusBadge(checkId);
+            }
+        }
+
+        function updateStatusBadge(checkId) {
+            const item = document.querySelector(`.check-item[data-check-id="${checkId}"]`);
+            if (!item) return;
+
+            const status = currentInspection.checks[checkId]?.status || 'pending';
+            const statusMap = {
+                'pass': { cls: 'status-pass', label: '✅ Годен' },
+                'fail': { cls: 'status-fail', label: '❌ Брак' },
+                'pending': { cls: 'status-pending', label: '⏳ Не проверено' },
+            };
+            const st = statusMap[status] || statusMap.pending;
+
+            item.className = `check-item ${status}`;
+
+            const statusDiv = item.querySelector('.check-status');
+            if (statusDiv) {
+                const photos = currentInspection.checks[checkId]?.photos || [];
+                statusDiv.innerHTML = `
+                    <span class="status-badge ${st.cls}">${st.label}</span>
+                    <span style="font-size:11px;color:#94a3b8;">Фото: ${photos.length}</span>
+                `;
+            }
+        }
+
+        // ============================================================
+        //  9. ОБРАБОТКА СОБЫТИЙ
+        // ============================================================
+
+        document.addEventListener('input', function(e) {
+            const target = e.target;
+            if (!target.id) return;
+
+            const idParts = target.id.split('_');
+            if (idParts.length !== 3) return;
+
+            const calcType = idParts[1];
+            const checkId = idParts[2];
+
+            const value = parseFloat(target.value);
+            if (isNaN(value) || value <= 0) {
+                const resultDiv = document.getElementById(`calc_${calcType}_result_${checkId}`);
+                if (resultDiv) resultDiv.innerHTML = '';
+                return;
+            }
+
+            updateCalcResult(checkId, calcType, value);
+        });
+
+        document.addEventListener('click', function(e) {
+            const target = e.target;
+            if (!target.classList.contains('btn-outline') || !target.dataset.calc) return;
+
+            const calcType = target.dataset.calc;
+            const value = parseFloat(target.dataset.val);
+            const checkId = target.dataset.check;
+
+            if (isNaN(value)) return;
+
+            const input = document.getElementById(`calc_${calcType}_${checkId}`);
+            if (input) {
+                input.value = value;
+                updateCalcResult(checkId, calcType, value);
+            }
+        });
+
+        // ============================================================
+        //  10. УПРАВЛЕНИЕ СТАТУСАМИ
+        // ============================================================
+
+        function setCheckStatus(checkId, status) {
+            if (!currentInspection.checks[checkId]) {
+                currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+            }
+            currentInspection.checks[checkId].status = status;
+            currentInspection.updated = new Date().toISOString();
+            updateStatusBadge(checkId);
+            saveInspectionToDB(currentInspection);
+        }
+
+        // ============================================================
+        //  11. ЭКСПОРТ В EXCEL
+        // ============================================================
+
+        async function exportInspection() {
+            if (!currentInspection.objectName) {
+                showMessage('Сначала заполните данные объекта!');
+                return;
+            }
+
+            // Проверяем наличие библиотеки XLSX
+            if (typeof XLSX === 'undefined') {
+                showMessage('Библиотека XLSX не загружена!');
+                return;
+            }
+
+            await saveInspectionToDB(currentInspection);
+
+            try {
+                const zip = new JSZip();
+                const date = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+                const baseName =
+                    `${currentInspection.objectName.replace(/[^a-zA-Zа-яА-Я0-9]/g,'_')}_${date}`;
+
+                // ===== СОЗДАНИЕ EXCEL =====
+                const wb = XLSX.utils.book_new();
+
+                // Данные для Excel
+                const excelRows = [];
+                const dateStr = new Date().toISOString().slice(0, 10);
+
+                // Заголовки
+                excelRows.push([
+                    '№', 'Проверка', 'Описание', 'Статус', 'Комментарий',
+                    'Rзу (Ом)', 'ρ (Ом·м)', 'Повторное PEN (Ом)',
+                    'Диаметр (мм)', 'Сечение полосы (мм²)', 'Толщина (мм)',
+                    'К ГЗШ (мм²)', 'PE (мм²)', 'PEN (мм²)',
+                    'Фото', 'Норматив'
+                ]);
+
+                CHECKLIST_TEMPLATE.forEach((check, index) => {
+                    const data = currentInspection.checks[check.id] || { status: 'pending', comment: '',
+                        photos: [], values: {} };
+                    const statusMap = { 'pass': 'ГОДЕН', 'fail': 'БРАК', 'pending': 'НЕ ПРОВЕРЕНО' };
+                    const statusLabel = statusMap[data.status] || statusMap.pending;
+
+                    const row = [
+                        index + 1,
+                        check.name,
+                        check.description,
+                        statusLabel,
+                        data.comment || '',
+                        data.values.rzu || '',
+                        data.values.rho || '',
+                        data.values.pen || '',
+                        data.values.vert || '',
+                        data.values.hor_sec || '',
+                        data.values.hor_thick || '',
+                        data.values.earth || '',
+                        data.values.pe || '',
+                        data.values.pen_cond || '',
+                        (data.photos || []).length,
+                        check.hasCalc ? getNormText(check.calcType) : ''
+                    ];
+                    excelRows.push(row);
+                });
+
+                // Добавляем итоговую строку
+                let passCount = 0,
+                    failCount = 0,
+                    pendingCount = 0;
+                CHECKLIST_TEMPLATE.forEach(check => {
+                    const data = currentInspection.checks[check.id];
+                    if (data) {
+                        if (data.status === 'pass') passCount++;
+                        else if (data.status === 'fail') failCount++;
+                        else pendingCount++;
+                    } else pendingCount++;
+                });
+
+                excelRows.push([]);
+                excelRows.push([
+                    'ИТОГО:',
+                    `✅ Годен: ${passCount}`,
+                    `❌ Брак: ${failCount}`,
+                    `⏳ Не проверено: ${pendingCount}`,
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    '',
+                    `Дата: ${dateStr}`
+                ]);
+
+                const ws = XLSX.utils.aoa_to_sheet(excelRows);
+
+                // Устанавливаем ширину столбцов
+                ws['!cols'] = [
+                    { wch: 4 }, { wch: 35 }, { wch: 45 }, { wch: 14 },
+                    { wch: 20 }, { wch: 10 }, { wch: 10 }, { wch: 10 },
+                    { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 10 },
+                    { wch: 10 }, { wch: 10 }, { wch: 6 }, { wch: 20 }
+                ];
+
+                XLSX.utils.book_append_sheet(wb, ws, 'Проверка ЗУ');
+
+                // Генерируем Excel файл
+                const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+
+                // Добавляем в ZIP
+                zip.file(`${baseName}_отчёт.xlsx`, excelBuffer);
+
+                // ===== ФОТО =====
+                const photosFolder = zip.folder('фото');
+                let totalPhotos = 0;
+
+                CHECKLIST_TEMPLATE.forEach(check => {
+                    const data = currentInspection.checks[check.id];
+                    if (data && data.photos && data.photos.length > 0) {
+                        const checkFolder = photosFolder.folder(check.id);
+                        data.photos.forEach((photo, idx) => {
+                            const base64Data = photo.dataUrl.split(',')[1];
+                            if (base64Data) {
+                                try {
+                                    const binary = atob(base64Data);
+                                    const bytes = new Uint8Array(binary.length);
+                                    for (let i = 0; i < binary.length; i++) {
+                                        bytes[i] = binary.charCodeAt(i);
+                                    }
+                                    checkFolder.file(`${check.id}_${idx+1}.jpg`, bytes);
+                                    totalPhotos++;
+                                } catch (e) { /* ignore */ }
+                            }
+                        });
+                    }
+                });
+
+                const zipBlob = await zip.generateAsync({ type: 'blob' });
+                const fileName = `${baseName}_проверка_ЗУ.zip`;
+
+                // Сохраняем данные для шаринга
+                shareFileData = zipBlob;
+                shareFileName = fileName;
+
+                // Показываем модальное окно для шаринга
+                showShareModal();
+
+            } catch (error) {
+                console.error('Export error:', error);
+                showMessage('Ошибка при экспорте: ' + error.message);
+            }
+        }
+
+        function getNormText(calcType) {
+            const norms = {
+                'rzu': '≤ 4 Ом',
+                'rho': 'справочно',
+                'pen_repeat': '≤ 30 Ом',
+                'vertical_diameter': 'сталь ≥16, медь ≥12 мм',
+                'horizontal_section': 'сталь ≥90, медь ≥50 мм²',
+                'horizontal_thickness': 'сталь ≥3, медь ≥2 мм',
+                'earth_conductor': 'Cu ≥6, сталь ≥50 мм²',
+                'pe_conductor': 'с защитой ≥2.5, без ≥4 мм²',
+                'pen_conductor': 'Cu ≥10, Al ≥16 мм²'
+            };
+            return norms[calcType] || '';
+        }
+
+        // ============================================================
+        //  12. ШАРИНГ ФАЙЛОВ
+        // ============================================================
+
+        // ============================================================
+        //  12. ШАРИНГ ФАЙЛОВ (ИСПРАВЛЕННЫЙ)
+        // ============================================================
+
+        function showShareModal() {
+            document.getElementById('shareModal').style.display = 'block';
+            const textEl = document.getElementById('shareModalText');
+            const sizeKB = (shareFileData.size / 1024).toFixed(1);
+            textEl.innerHTML = `📤 Файл "${shareFileName}" готов<br><span style="font-size:13px;color:#666;">Размер: ${sizeKB} KB</span>`;
+        }
+
+        function closeShareModal() {
+            document.getElementById('shareModal').style.display = 'none';
+        }
+
+        function shareFileVia(method) {
+            if (!shareFileData) {
+                showMessage('Файл не найден');
+                return;
+            }
+
+            const file = new File([shareFileData], shareFileName, { type: 'application/zip' });
+
+            // Для кнопки "Поделиться" используем нативный share API
+            if (method === 'share') {
+                if (navigator.share) {
+                    navigator.share({
+                        files: [file],
+                        title: 'Отчёт по проверке ЗУ',
+                        text: `Отчёт по объекту: ${currentInspection.objectName}`
+                    })
+                    .then(() => { 
+                        closeShareModal(); 
+                        showSaveIndicator('✅ Отправлено');
+                    })
+                    .catch((err) => {
+                        if (err.name !== 'AbortError') {
+                            // Если share не удался, даём возможность скачать
+                            downloadFile(shareFileData, shareFileName);
+                        }
+                        closeShareModal();
+                    });
+                    return;
+                } else {
+                    // Если нативный share недоступен, скачиваем
+                    downloadFile(shareFileData, shareFileName);
+                    closeShareModal();
+                    return;
+                }
+            }
+
+            // Для Telegram и WhatsApp используем прямой share если доступен
+            if (method === 'telegram' || method === 'whatsapp') {
+                if (navigator.share) {
+                    navigator.share({
+                        files: [file],
+                        title: method === 'telegram' ? 'Отправить в Telegram' : 'Отправить в WhatsApp',
+                        text: `Отчёт по проверке ЗУ: ${currentInspection.objectName}`
+                    })
+                    .then(() => { 
+                        closeShareModal(); 
+                        showSaveIndicator('✅ Отправлено');
+                    })
+                    .catch((err) => {
+                        if (err.name !== 'AbortError') {
+                            downloadFile(shareFileData, shareFileName);
+                        }
+                        closeShareModal();
+                    });
+                } else {
+                    downloadFile(shareFileData, shareFileName);
+                    closeShareModal();
+                }
+                return;
+            }
+
+            // download
+            downloadFile(shareFileData, shareFileName);
+            closeShareModal();
+        }
+
+        function downloadFile(blob, fileName) {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+            showMessage(`📥 Файл "${fileName}" скачан`);
+        }
+
+        // ============================================================
+        //  13. УПРАВЛЕНИЕ ПРОВЕРКАМИ
+        // ============================================================
+
+        function startNewInspection() {
+            const name = document.getElementById('objectName').value.trim();
+            if (!name) {
+                showMessage('Введите название объекта!');
+                return;
+            }
+
+            currentInspection = {
+                id: 'insp_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
+                objectName: name,
+                objectAddress: document.getElementById('objectAddress').value.trim(),
+                inspectorName: document.getElementById('inspectorName').value.trim(),
+                inspectionDate: document.getElementById('inspectionDate').value,
+                checks: {},
+                created: new Date().toISOString(),
+                updated: new Date().toISOString(),
+            };
+
+            CHECKLIST_TEMPLATE.forEach(check => {
+                currentInspection.checks[check.id] = { status: 'pending', comment: '', photos: [], values: {} };
+            });
+
+            saveInspectionToDB(currentInspection);
+            renderChecklist();
+
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step2').classList.add('active');
+
+            // Показываем индикатор сохранения (без модального окна)
+            showSaveIndicator('✅ Новая проверка создана');
+        }
+
+        function saveInspection() {
+            if (!currentInspection.objectName) {
+                showMessage('Нет активной проверки');
+                return;
+            }
+            saveInspectionToDB(currentInspection);
+            showSaveIndicator('💾 Сохранено');
+        }
+
+        function showSaveIndicator(text) {
+            const indicator = document.getElementById('saveIndicator');
+            indicator.textContent = text || '💾 Сохранено';
+            indicator.style.opacity = '1';
+            clearTimeout(indicator._timeout);
+            indicator._timeout = setTimeout(() => {
+                indicator.style.opacity = '0';
+            }, 2000);
+        }
+
+        function loadSavedInspections() {
+            loadInspectionsFromDB().then(list => {
+                if (!list || list.length === 0) {
+                    showMessage('Нет сохранённых проверок');
+                    return;
+                }
+
+                list.sort((a, b) => new Date(b.updated || b.created) - new Date(a.updated || a.created));
+
+                const modal = document.createElement('div');
+                modal.className = 'modal';
+                modal.style.display = 'block';
+
+                const content = document.createElement('div');
+                content.className = 'modal-content modal-scroll';
+                content.style.maxWidth = '500px';
+                content.style.textAlign = 'left';
+
+                const title = document.createElement('h3');
+                title.textContent = '📂 Сохранённые проверки';
+                title.style.textAlign = 'center';
+                title.style.marginBottom = '15px';
+                content.appendChild(title);
+
+                list.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = 'object-list-item';
+
+                    const nameSpan = document.createElement('span');
+                    nameSpan.className = 'name';
+                    nameSpan.textContent = item.objectName || 'Без названия';
+
+                    const dateSpan = document.createElement('span');
+                    dateSpan.className = 'date';
+                    const d = new Date(item.updated || item.created);
+                    dateSpan.textContent = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit',
+                        minute: '2-digit' });
+
+                    const actions = document.createElement('span');
+                    actions.className = 'actions';
+
+                    const loadBtn = document.createElement('button');
+                    loadBtn.textContent = '📂 Загрузить';
+                    loadBtn.className = 'btn-success';
+                    loadBtn.style.padding = '0.8vmin 2vmin';
+                    loadBtn.onclick = () => {
+                        modal.remove();
+                        loadInspection(item.id);
+                    };
+
+                    const delBtn = document.createElement('button');
+                    delBtn.textContent = '🗑️';
+                    delBtn.className = 'btn-danger';
+                    delBtn.style.padding = '0.8vmin 2vmin';
+                    delBtn.onclick = async () => {
+                        if (confirm(`Удалить проверку "${item.objectName}"?`)) {
+                            await deleteInspectionFromDB(item.id);
+                            modal.remove();
+                            loadSavedInspections();
+                            showSaveIndicator('🗑️ Проверка удалена');
+                        }
+                    };
+
+                    actions.appendChild(loadBtn);
+                    actions.appendChild(delBtn);
+
+                    div.appendChild(nameSpan);
+                    div.appendChild(dateSpan);
+                    div.appendChild(actions);
+                    content.appendChild(div);
+                });
+
+                const closeBtn = document.createElement('button');
+                closeBtn.textContent = 'Закрыть';
+                closeBtn.className = 'btn-outline';
+                closeBtn.style.marginTop = '15px';
+                closeBtn.onclick = () => modal.remove();
+                content.appendChild(closeBtn);
+
+                modal.appendChild(content);
+                document.body.appendChild(modal);
+
+                modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
+            });
+        }
+
+        function loadInspection(id) {
+            loadInspectionsFromDB().then(list => {
+                const found = list.find(item => item.id === id);
+                if (!found) {
+                    showMessage('Проверка не найдена');
+                    return;
+                }
+
+                currentInspection = found;
+
+                CHECKLIST_TEMPLATE.forEach(check => {
+                    if (!currentInspection.checks[check.id]) {
+                        currentInspection.checks[check.id] = { status: 'pending', comment: '', photos: [],
+                            values: {} };
+                    }
+                });
+
+                renderChecklist();
+                document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+                document.getElementById('step2').classList.add('active');
+
+                document.getElementById('objectName').value = currentInspection.objectName || '';
+                document.getElementById('objectAddress').value = currentInspection.objectAddress || '';
+                document.getElementById('inspectorName').value = currentInspection.inspectorName || '';
+                document.getElementById('inspectionDate').value = currentInspection.inspectionDate || '';
+
+                showSaveIndicator('✅ Проверка загружена');
+            });
+        }
+
+        function goToStep1() {
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            document.getElementById('step1').classList.add('active');
+        }
+
+        // ============================================================
+        //  14. МОДАЛЬНЫЕ ОКНА
+        // ============================================================
+
+        function showMessage(text) {
+            const modal = document.getElementById('messageModal');
+            document.getElementById('messageModalText').textContent = text;
+            modal.style.display = 'block';
+            setTimeout(() => {
+                modal.style.display = 'none';
+            }, 3000);
+        }
+
+        document.getElementById('messageModalOk').onclick = () => {
+            document.getElementById('messageModal').style.display = 'none';
+        };
+
+        document.getElementById('confirmYes').onclick = () => {
+            document.getElementById('confirmModal').style.display = 'none';
+        };
+        document.getElementById('confirmNo').onclick = () => {
+            document.getElementById('confirmModal').style.display = 'none';
+        };
+        window.onclick = (e) => {
+            if (e.target === document.getElementById('confirmModal')) {
+                document.getElementById('confirmModal').style.display = 'none';
+            }
+            if (e.target === document.getElementById('shareModal')) {
+                document.getElementById('shareModal').style.display = 'none';
+            }
+        };
+
+        // ============================================================
+        //  15. ОБРАБОТКА КНОПКИ "НАЗАД" НА МОБИЛЬНЫХ
+        // ============================================================
+
+        let navigationHistory = ['step1'];
+
+        function updateNavigationHistory() {
+            const activeStep = document.querySelector('.step.active');
+            if (activeStep) {
+                const id = activeStep.id;
+                if (navigationHistory[navigationHistory.length - 1] !== id) {
+                    navigationHistory.push(id);
+                }
+                // Ограничиваем историю
+                if (navigationHistory.length > 20) {
+                    navigationHistory.shift();
+                }
+            }
+        }
+
+        // Сохраняем начальный шаг
+        navigationHistory = ['step1'];
+
+        // Обработчик popstate для кнопки "Назад"
+        window.addEventListener('popstate', function(e) {
+            const activeStep = document.querySelector('.step.active');
+            if (!activeStep) return;
+
+            const currentId = activeStep.id;
+
+            // Если в истории есть предыдущий шаг
+            if (navigationHistory.length > 1) {
+                // Удаляем текущий шаг из истории
+                navigationHistory.pop();
+                // Получаем предыдущий
+                const prevId = navigationHistory[navigationHistory.length - 1];
+
+                // Переключаемся на предыдущий шаг
+                const prevStep = document.getElementById(prevId);
+                if (prevStep && prevId !== currentId) {
+                    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+                    prevStep.classList.add('active');
+
+                    // Обновляем состояние в истории браузера
+                    history.pushState({ step: prevId }, '');
+                }
+            } else {
+                // Если история пуста, возвращаемся на step1
+                const step1 = document.getElementById('step1');
+                if (step1 && currentId !== 'step1') {
+                    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+                    step1.classList.add('active');
+                    navigationHistory = ['step1'];
+                    history.pushState({ step: 'step1' }, '');
+                }
+            }
+        });
+
+        // Добавляем состояние при переходе между шагами
+        function navigateToStep(stepId) {
+            const step = document.getElementById(stepId);
+            if (!step) return;
+
+            document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+            step.classList.add('active');
+
+            updateNavigationHistory();
+            history.pushState({ step: stepId }, '');
+        }
+
+        // Переопределяем функции перехода с сохранением истории
+        const originalGoToStep1 = goToStep1;
+        goToStep1 = function() {
+            originalGoToStep1();
+            updateNavigationHistory();
+            history.pushState({ step: 'step1' }, '');
+        };
+
+        const originalStartNewInspection = startNewInspection;
+        startNewInspection = function() {
+            originalStartNewInspection();
+            updateNavigationHistory();
+            history.pushState({ step: 'step2' }, '');
+        };
+
+        // Сохраняем состояние при загрузке
+        document.addEventListener('DOMContentLoaded', function() {
+            history.pushState({ step: 'step1' }, '');
+        });
+
+        // ============================================================
+        //  16. ИНИЦИАЛИЗАЦИЯ
+        // ============================================================
+
+        let autoLoadAttempted = false;
+
+        async function initializeApp() {
+            try {
+                // Инициализируем базу данных
+                await initDB();
+                
+                // Проверяем, есть ли ID для загрузки в URL
+                const params = new URLSearchParams(window.location.search);
+                const loadId = params.get('load');
+                
+                if (loadId) {
+                    // Если есть параметр load — загружаем конкретную проверку
+                    setTimeout(() => loadInspection(loadId), 300);
+                    return;
+                }
+
+                // Пытаемся восстановить последнюю активную проверку
+                const lastState = localStorage.getItem('lastActiveInspection');
+                if (lastState && !autoLoadAttempted) {
+                    autoLoadAttempted = true;
+                    try {
+                        const state = JSON.parse(lastState);
+                        if (state && state.inspectionId) {
+                            // Проверяем, есть ли эта проверка в базе
+                            const list = await loadInspectionsFromDB();
+                            const found = list.find(item => item.id === state.inspectionId);
+                            if (found) {
+                                console.log('🔄 Восстанавливаем последнюю проверку:', state.inspectionId);
+                                // Обновляем состояние
+                                const currentStepElement = document.querySelector('.step.active');
+                                if (currentStepElement) {
+                                    currentStepElement.classList.remove('active');
+                                }
+                                loadInspection(state.inspectionId);
+                                return;
+                            } else {
+                                console.log('⚠️ Последняя проверка не найдена в БД');
+                            }
+                        }
+                    } catch (e) {
+                        console.warn('⚠️ Ошибка восстановления состояния:', e);
+                    }
+                }
+
+                // Если нет сохранённого состояния — создаём новую проверку?
+                // Или показываем пустой шаг 1
+                const hasData = await checkIfAnyDataExists();
+                if (!hasData) {
+                    // Если данных нет — оставляем на шаге 1
+                    console.log('📋 Нет сохранённых данных. Ожидаем ввод.');
+                    // Проверяем, есть ли черновик в localStorage
+                    const draft = localStorage.getItem('shieldFormDraft');
+                    if (draft) {
+                        // Если есть черновик от старого приложения — пробуем восстановить
+                        // но это уже сделает restoreDraft из старого кода
+                        // Показываем шаг 1
+                    }
+                }
+
+            } catch (error) {
+                console.error('❌ Ошибка инициализации:', error);
+            }
+
+            // Настройка даты
+            const dateInput = document.getElementById('inspectionDate');
+            if (!dateInput.value) {
+                dateInput.value = new Date().toISOString().slice(0, 10);
+            }
+
+            console.log('✅ Приложение загружено, проверок:', CHECKLIST_TEMPLATE.length);
+            console.log('📱 Режим: мобильный (адаптирован для APK)');
+        }
+
+        // Вспомогательная функция: проверка, есть ли данные в базе
+        async function checkIfAnyDataExists() {
+            try {
+                const list = await loadInspectionsFromDB();
+                return list && list.length > 0;
+            } catch (e) {
+                return false;
+            }
+        }
+
+        // Запускаем инициализацию
+        initializeApp();
+
+        // Сохраняем состояние при любых изменениях
+        function saveLastActiveState() {
+            if (currentInspection && currentInspection.id) {
+                try {
+                    localStorage.setItem('lastActiveInspection', JSON.stringify({
+                        inspectionId: currentInspection.id,
+                        objectName: currentInspection.objectName,
+                        updated: currentInspection.updated || new Date().toISOString()
+                    }));
+                } catch (e) {
+                    // Игнорируем ошибки localStorage
+                }
+            }
+        }
+
+        // Перехватываем все изменения, чтобы сохранять состояние
+        document.addEventListener('input', function(e) {
+            if (currentInspection && currentInspection.id) {
+                saveLastActiveState();
+            }
+        });
+
+        // Сохраняем состояние при переключении шагов
+        const originalNavigateToStep = navigateToStep || function() {};
+        navigateToStep = function(stepId) {
+            originalNavigateToStep(stepId);
+            if (currentInspection && currentInspection.id) {
+                saveLastActiveState();
+            }
+        };
+
+        // Сохраняем состояние при изменении статуса
+        const originalSetCheckStatus = setCheckStatus;
+        setCheckStatus = function(checkId, status) {
+            originalSetCheckStatus(checkId, status);
+            if (currentInspection && currentInspection.id) {
+                saveLastActiveState();
+            }
+        };
+
+        // Сохраняем состояние при сохранении проверки
+        const originalSaveInspection = saveInspection;
+        saveInspection = function() {
+            originalSaveInspection();
+            if (currentInspection && currentInspection.id) {
+                saveLastActiveState();
+            }
+        };
+
+        // Сохраняем состояние при добавлении фото
+        const originalUpdatePhotoSection = updatePhotoSection;
+        updatePhotoSection = function(checkId) {
+            originalUpdatePhotoSection(checkId);
+            if (currentInspection && currentInspection.id) {
+                saveLastActiveState();
+            }
+        };
+
+        // Сохраняем состояние при загрузке проверки
+        const originalLoadInspection = loadInspection;
+        loadInspection = function(id) {
+            originalLoadInspection(id);
+            if (currentInspection && currentInspection.id) {
+                saveLastActiveState();
+            }
+        };
+
+        // Сохраняем состояние при изменении расчётов
+        const originalUpdateCalcResult = updateCalcResult;
+        updateCalcResult = function(checkId, calcType, value) {
+            originalUpdateCalcResult(checkId, calcType, value);
+            if (currentInspection && currentInspection.id) {
+                saveLastActiveState();
+            }
+        };
+
+        // ============================================================
+        //  17. СОХРАНЕНИЕ ПРИ ЗАКРЫТИИ СТРАНИЦЫ
+        // ============================================================
+
+        // Сохраняем состояние перед закрытием страницы
+        window.addEventListener('beforeunload', function() {
+            if (currentInspection && currentInspection.id) {
+                // Сохраняем в localStorage
+                saveLastActiveState();
+                // И в IndexedDB
+                saveInspectionToDB(currentInspection);
+            }
+        });
+
+        // Сохраняем состояние при сворачивании приложения (мобильные)
+        document.addEventListener('visibilitychange', function() {
+            if (document.visibilityState === 'hidden') {
+                if (currentInspection && currentInspection.id) {
+                    saveLastActiveState();
+                    saveInspectionToDB(currentInspection);
+                }
+            }
+        });
+
+        // Если приложение запускается из APK с WebView, сохраняем при переходе
+        if (window.android) {
+            window.android.onPause = function() {
+                if (currentInspection && currentInspection.id) {
+                    saveLastActiveState();
+                    saveInspectionToDB(currentInspection);
+                }
+            };
+        }
+
+        console.log('💾 Система автоматического сохранения включена');
+
+        // ============================================================
+        //  18. ЗАЩИТА ОТ СЛУЧАЙНОГО ОБНОВЛЕНИЯ
+        // ============================================================
+
+        // Предупреждение перед обновлением страницы (если есть несохранённые данные)
+        window.addEventListener('beforeunload', function(e) {
+            if (currentInspection && currentInspection.id) {
+                // Проверяем, были ли изменения после последнего сохранения
+                const lastSaved = localStorage.getItem('lastActiveInspection');
+                if (lastSaved) {
+                    try {
+                        const saved = JSON.parse(lastSaved);
+                        if (saved.inspectionId === currentInspection.id) {
+                            // Данные сохранены, можно уйти без предупреждения
+                            return;
+                        }
+                    } catch(e) {}
+                }
+                // Стандартное предупреждение (работает не во всех браузерах)
+                e.preventDefault();
+                e.returnValue = 'У вас есть несохранённые данные. Вы уверены, что хотите покинуть страницу?';
+            }
+        });
+
+        // Блокировка случайного обновления через свайп (на мобильных)
+        // Предотвращает обновление страницы при свайпе вниз
+        let touchStartY = 0;
+        document.addEventListener('touchstart', function(e) {
+            touchStartY = e.touches[0].clientY;
+        }, { passive: true });
+
+        document.addEventListener('touchmove', function(e) {
+            const touchY = e.touches[0].clientY;
+            const scrollY = window.scrollY;
+            // Если свайп вниз в верхней части страницы
+            if (touchY > touchStartY && scrollY === 0) {
+                // Не блокируем полностью, но предотвращаем обновление
+                // В некоторых браузерах это работает
+            }
+        }, { passive: true });
+
+        // ============================================================
+        //  19. ДУБЛИРОВАНИЕ ЧЕРНОВИКА В localStorage
+        // ============================================================
+
+        // Сохраняем сжатый черновик в localStorage (без фото)
+        function saveDraftToLocalStorage() {
+            if (!currentInspection || !currentInspection.id) return;
+            
+            try {
+                const draft = {
+                    id: currentInspection.id,
+                    objectName: currentInspection.objectName,
+                    objectAddress: currentInspection.objectAddress,
+                    inspectorName: currentInspection.inspectorName,
+                    inspectionDate: currentInspection.inspectionDate,
+                    checks: {},
+                    updated: currentInspection.updated
+                };
+                
+                // Сохраняем только статусы и комментарии (без фото)
+                for (const [key, value] of Object.entries(currentInspection.checks)) {
+                    draft.checks[key] = {
+                        status: value.status || 'pending',
+                        comment: value.comment || '',
+                        values: value.values || {}
+                    };
+                }
+                
+                localStorage.setItem('draft_backup', JSON.stringify(draft));
+            } catch (e) {
+                // Игнорируем ошибки
+            }
+        }
+
+        // Вызываем при каждом сохранении
+        const originalSaveInspectionForDraft = saveInspection;
+        saveInspection = function() {
+            originalSaveInspectionForDraft();
+            saveDraftToLocalStorage();
+        };
+
+        // Восстановление из черновика, если нет активной проверки
+        function restoreFromDraft() {
+            try {
+                const draft = localStorage.getItem('draft_backup');
+                if (!draft) return false;
+                
+                const data = JSON.parse(draft);
+                if (!data.id) return false;
+                
+                // Проверяем, есть ли уже активная проверка
+                if (currentInspection && currentInspection.id) return false;
+                
+                // Проверяем, есть ли эта проверка в IndexedDB
+                loadInspectionsFromDB().then(list => {
+                    const found = list.find(item => item.id === data.id);
+                    if (found) {
+                        // Если есть в IndexedDB — загружаем оттуда
+                        loadInspection(data.id);
+                        return true;
+                    }
+                    
+                    // Если нет в IndexedDB — восстанавливаем из черновика
+                    currentInspection = {
+                        id: data.id,
+                        objectName: data.objectName || 'Восстановленный объект',
+                        objectAddress: data.objectAddress || '',
+                        inspectorName: data.inspectorName || '',
+                        inspectionDate: data.inspectionDate || '',
+                        checks: {},
+                        created: new Date().toISOString(),
+                        updated: data.updated || new Date().toISOString()
+                    };
+                    
+                    CHECKLIST_TEMPLATE.forEach(check => {
+                        const draftCheck = data.checks[check.id] || {};
+                        currentInspection.checks[check.id] = {
+                            status: draftCheck.status || 'pending',
+                            comment: draftCheck.comment || '',
+                            photos: [],
+                            values: draftCheck.values || {}
+                        };
+                    });
+                    
+                    saveInspectionToDB(currentInspection);
+                    renderChecklist();
+                    
+                    document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
+                    document.getElementById('step2').classList.add('active');
+                    
+                    showSaveIndicator('🔄 Восстановлено из черновика');
+                    return true;
+                });
+                
+                return true;
+            } catch (e) {
+                console.warn('Ошибка восстановления черновика:', e);
+                return false;
+            }
+        }
+
+        // Добавляем восстановление из черновика в инициализацию
+        const originalInitialize = initializeApp;
+        initializeApp = async function() {
+            await originalInitialize();
+            
+            // Если нет активной проверки — пробуем восстановить из черновика
+            if (!currentInspection || !currentInspection.id) {
+                setTimeout(restoreFromDraft, 500);
+            }
+        };
+
+        // ============================================================
+        //  20. ИНДИКАТОР СТАТУСА
+        // ============================================================
+
+        function updateConnectionStatus() {
+            const statusEl = document.getElementById('connectionStatus');
+            if (!statusEl) return;
+            
+            if (navigator.onLine) {
+                statusEl.textContent = '🟢 Онлайн';
+                statusEl.style.background = '#22c55e';
+            } else {
+                statusEl.textContent = '🔴 Офлайн';
+                statusEl.style.background = '#ef4444';
+            }
+            statusEl.style.opacity = '1';
+            clearTimeout(statusEl._timeout);
+            statusEl._timeout = setTimeout(() => {
+                statusEl.style.opacity = '0';
+            }, 3000);
+        }
+
+        window.addEventListener('online', updateConnectionStatus);
+        window.addEventListener('offline', updateConnectionStatus);
+        document.addEventListener('DOMContentLoaded', function() {
+            setTimeout(updateConnectionStatus, 1000);
+        });
+
+    </script>
+
+</body>
+</html>
