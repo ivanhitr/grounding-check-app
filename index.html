@@ -674,6 +674,47 @@
             <strong>Объект:</strong> <span id="currentObjectDisplay">—</span>
         </div>
 
+        <!-- Прогресс-бар выполнения проверок -->
+        <div style="background:#f1f5f9; padding:2vmin; border-radius:1vmin; margin-bottom:2vmin;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1vmin; flex-wrap:wrap; gap:1vmin;">
+                <span style="font-weight:600; font-size:calc(13px + 0.2vw);">📊 Прогресс проверки</span>
+                <span id="progressText" style="font-size:calc(13px + 0.2vw); color:#3b82f6; font-weight:600;">0%</span>
+            </div>
+            <div style="width:100%; height:2.5vmin; background:#e2e8f0; border-radius:2vmin; overflow:hidden; position:relative;">
+                <div id="progressBar" style="width:0%; height:100%; background:linear-gradient(90deg, #3b82f6, #22c55e); border-radius:2vmin; transition:width 0.5s ease;"></div>
+            </div>
+            <div style="display:flex; justify-content:space-between; font-size:calc(10px + 0.2vw); color:#94a3b8; margin-top:0.5vmin;">
+                <span id="progressStats">0 из 23 проверено</span>
+                <span id="progressBadges">
+                    <span style="color:#22c55e;">✅ <span id="passCount">0</span></span>
+                    <span style="color:#ef4444; margin-left:1vmin;">❌ <span id="failCount">0</span></span>
+                    <span style="color:#f59e0b; margin-left:1vmin;">⏳ <span id="pendingCount">0</span></span>
+                </span>
+            </div>
+        </div>
+
+        <!-- Выбор материала заземлителей -->
+        <div style="background:#f1f5f9; padding:2vmin; border-radius:1vmin; margin-bottom:2vmin;">
+            <label style="font-weight:600; font-size:calc(13px + 0.2vw); display:block; margin-bottom:1vmin;">Материал заземлителей:</label>
+            <div style="display:flex; gap:2vmin; flex-wrap:wrap;">
+                <label style="display:flex; align-items:center; gap:1vmin; font-size:calc(13px + 0.2vw); cursor:pointer; padding:1vmin 2vmin; background:#ffffff; border-radius:1vmin; border:2px solid #cbd5e1; transition:border-color 0.2s;" id="materialSteelLabel">
+                    <input type="radio" name="electrodeMaterial" value="steel" checked style="width:auto; min-height:auto; margin:0; transform:scale(1.2);">
+                    🏗️ Сталь оцинкованная
+                </label>
+                <label style="display:flex; align-items:center; gap:1vmin; font-size:calc(13px + 0.2vw); cursor:pointer; padding:1vmin 2vmin; background:#ffffff; border-radius:1vmin; border:2px solid #cbd5e1; transition:border-color 0.2s;" id="materialCuLabel">
+                    <input type="radio" name="electrodeMaterial" value="copper" style="width:auto; min-height:auto; margin:0; transform:scale(1.2);">
+                    🔶 Медь
+                </label>
+                <label style="display:flex; align-items:center; gap:1vmin; font-size:calc(13px + 0.2vw); cursor:pointer; padding:1vmin 2vmin; background:#ffffff; border-radius:1vmin; border:2px solid #cbd5e1; transition:border-color 0.2s;" id="materialStainlessLabel">
+                    <input type="radio" name="electrodeMaterial" value="stainless" style="width:auto; min-height:auto; margin:0; transform:scale(1.2);">
+                    ⚙️ Нержавеющая сталь
+                </label>
+            </div>
+            <div style="font-size:calc(10px + 0.2vw); color:#64748b; margin-top:1vmin;">
+                ⚡ Нормативы сечений зависят от выбранного материала
+            </div>
+        </div>
+
         <div id="checklistContainer" class="checklist-container"></div>
 
         <div class="button-group">
@@ -794,6 +835,14 @@
         let db = null;
         let shareFileData = null;
         let shareFileName = '';
+        let selectedMaterial = 'steel'; // steel, copper, stainless
+        // Отдельное хранилище для измерений (Rзу, ρ, PEN)
+        // Это гарантирует сохранение даже при проблемах с основным хранилищем
+        let measurementValues = {
+            rzu: null,
+            rho: null,
+            pen: null
+        };
 
         // ============================================================
         //  3. INDEXEDDB
@@ -1146,22 +1195,28 @@
         }
 
         function calculateVerticalDiameter(value, material) {
-            const norm = material === 'steel' ? 16 : 12;
-            const label = material === 'steel' ? 'Вертикальный стержень (сталь)' : 'Вертикальный стержень (медь)';
+            const norm = material === 'steel' || material === 'stainless' ? 16 : 12;
+            const label = material === 'steel' ? 'Вертикальный стержень (сталь)' : 
+                          material === 'stainless' ? 'Вертикальный стержень (нерж.)' : 
+                          'Вертикальный стержень (медь)';
             const status = value >= norm ? 'pass' : 'fail';
             return { value, norm, unit: 'мм', status, label };
         }
 
         function calculateHorizontalSection(value, material) {
-            const norm = material === 'steel' ? 90 : 50;
-            const label = material === 'steel' ? 'Горизонтальная полоса (сталь)' : 'Горизонтальная полоса (медь)';
+            const norm = material === 'steel' || material === 'stainless' ? 90 : 50;
+            const label = material === 'steel' ? 'Горизонтальная полоса (сталь)' : 
+                          material === 'stainless' ? 'Горизонтальная полоса (нерж.)' : 
+                          'Горизонтальная полоса (медь)';
             const status = value >= norm ? 'pass' : 'fail';
             return { value, norm, unit: 'мм²', status, label };
         }
 
         function calculateHorizontalThickness(value, material) {
-            const norm = material === 'steel' ? 3 : 2;
-            const label = material === 'steel' ? 'Толщина полосы (сталь)' : 'Толщина полосы (медь)';
+            const norm = material === 'steel' || material === 'stainless' ? 3 : 2;
+            const label = material === 'steel' ? 'Толщина полосы (сталь)' : 
+                          material === 'stainless' ? 'Толщина полосы (нерж.)' : 
+                          'Толщина полосы (медь)';
             const status = value >= norm ? 'pass' : 'fail';
             return { value, norm, unit: 'мм', status, label };
         }
@@ -1169,8 +1224,10 @@
         function calculateEarthConductor(value, material) {
             if (material === 'al') return { value, norm: 'ЗАПРЕЩЁН', unit: '—', status: 'fail',
                 label: 'Алюминий в земле запрещён' };
-            const norm = material === 'cu' ? 6 : 50;
-            const label = material === 'cu' ? 'Заземляющий проводник к ГЗШ (Cu)' : 'Заземляющий проводник к ГЗШ (сталь)';
+            const norm = material === 'copper' ? 6 : 50;
+            const label = material === 'copper' ? 'Заземляющий проводник к ГЗШ (Cu)' : 
+                          material === 'stainless' ? 'Заземляющий проводник к ГЗШ (нерж.)' : 
+                          'Заземляющий проводник к ГЗШ (сталь)';
             const status = value >= norm ? 'pass' : 'fail';
             return { value, norm, unit: 'мм²', status, label };
         }
@@ -1187,6 +1244,34 @@
             const label = material === 'cu' ? 'PEN (Cu)' : 'PEN (Al)';
             const status = value >= norm ? 'pass' : 'fail';
             return { value, norm, unit: 'мм²', status, label };
+        }
+
+        // ============================================================
+        //  5.1. ПОЛУЧЕНИЕ НОРМАТИВОВ В ЗАВИСИМОСТИ ОТ МАТЕРИАЛА
+        // ============================================================
+
+        function getNormForMaterial(material, type) {
+            const norms = {
+                'steel': {
+                    vertical: { min: 16, unit: 'мм', label: 'Вертикальный стержень (сталь)' },
+                    horizontal: { min: 90, unit: 'мм²', label: 'Горизонтальная полоса (сталь)' },
+                    thickness: { min: 3, unit: 'мм', label: 'Толщина полосы (сталь)' },
+                    earth: { min: 50, unit: 'мм²', label: 'Заземляющий проводник к ГЗШ (сталь)' }
+                },
+                'copper': {
+                    vertical: { min: 12, unit: 'мм', label: 'Вертикальный стержень (медь)' },
+                    horizontal: { min: 50, unit: 'мм²', label: 'Горизонтальная полоса (медь)' },
+                    thickness: { min: 2, unit: 'мм', label: 'Толщина полосы (медь)' },
+                    earth: { min: 6, unit: 'мм²', label: 'Заземляющий проводник к ГЗШ (Cu)' }
+                },
+                'stainless': {
+                    vertical: { min: 16, unit: 'мм', label: 'Вертикальный стержень (нерж.)' },
+                    horizontal: { min: 90, unit: 'мм²', label: 'Горизонтальная полоса (нерж.)' },
+                    thickness: { min: 3, unit: 'мм', label: 'Толщина полосы (нерж.)' },
+                    earth: { min: 50, unit: 'мм²', label: 'Заземляющий проводник к ГЗШ (нерж.)' }
+                }
+            };
+            return norms[material]?.[type] || norms.steel[type];
         }
 
         // ============================================================
@@ -1297,8 +1382,46 @@
                     item.appendChild(photoSection);
                 }
 
+
                 container.appendChild(item);
             });
+            updateProgress(); 
+            
+            // ===== ВОССТАНОВЛЕНИЕ ЗНАЧЕНИЙ ИЗМЕРЕНИЙ В ПОЛЯХ ВВОДА =====
+            // Это необходимо для отображения сохранённых значений rzu, rho, pen
+            setTimeout(() => {
+                // Восстанавливаем Rzu
+                if (measurementValues.rzu !== null) {
+                    const input = document.getElementById('calc_rzu_meas_1');
+                    if (input) {
+                        input.value = measurementValues.rzu;
+                        const event = new Event('input', { bubbles: true });
+                        input.dispatchEvent(event);
+                        console.log('🔄 Восстановлен Rzu в поле:', measurementValues.rzu);
+                    }
+                }
+                // Восстанавливаем Rho
+                if (measurementValues.rho !== null) {
+                    const input = document.getElementById('calc_rho_meas_2');
+                    if (input) {
+                        input.value = measurementValues.rho;
+                        const event = new Event('input', { bubbles: true });
+                        input.dispatchEvent(event);
+                        console.log('🔄 Восстановлен Rho в поле:', measurementValues.rho);
+                    }
+                }
+                // Восстанавливаем PEN
+                if (measurementValues.pen !== null) {
+                    const input = document.getElementById('calc_pen_meas_3');
+                    if (input) {
+                        input.value = measurementValues.pen;
+                        const event = new Event('input', { bubbles: true });
+                        input.dispatchEvent(event);
+                        console.log('🔄 Восстановлен PEN в поле:', measurementValues.pen);
+                    }
+                }
+            }, 300);
+            // ===== КОНЕЦ ВОССТАНОВЛЕНИЯ =====             
         }
 
         function buildPhotoSection(checkId, photos) {
@@ -1484,13 +1607,67 @@
             return html;
         }
 
+        function getMaterialName(material) {
+            const names = {
+                'steel': 'Сталь оцинкованная',
+                'copper': 'Медь',
+                'stainless': 'Нержавеющая сталь'
+            };
+            return names[material] || material;
+        }
+
         // ============================================================
         //  8. ОБНОВЛЕНИЕ РЕЗУЛЬТАТА РАСЧЁТА
         // ============================================================
 
         function updateCalcResult(checkId, calcType, value) {
+            if (calcType === 'rzu') {
+                measurementValues.rzu = value;
+                localStorage.setItem('measurement_rzu', value);
+                console.log('💾 Сохранено Rzu:', value);
+            } else if (calcType === 'rho') {
+                measurementValues.rho = value;
+                localStorage.setItem('measurement_rho', value);
+                console.log('💾 Сохранено Rho:', value);
+            } else if (calcType === 'pen') {
+                measurementValues.pen = value;
+                localStorage.setItem('measurement_pen', value);
+                console.log('💾 Сохранено PEN:', value);
+            }
+
             const resultDiv = document.getElementById(`calc_${calcType}_result_${checkId}`);
             if (!resultDiv) return;
+
+            // СОХРАНЯЕМ ВСЕ ВВЕДЁННЫЕ ЗНАЧЕНИЯ В currentInspection
+            if (!currentInspection.checks[checkId]) {
+                currentInspection.checks[checkId] = { status: 'pending', comment: '', photos: [], values: {} };
+            }
+            
+            // Сохраняем значение в зависимости от типа
+            // Важно: для rzu, rho, pen используем те же ключи, что и в ID полей
+            const keyMap = { 
+                'rzu': 'rzu', 
+                'rho': 'rho', 
+                'pen': 'pen', 
+                'vert': 'vert', 
+                'hor_sec': 'hor_sec', 
+                'hor_thick': 'hor_thick', 
+                'earth': 'earth', 
+                'pe': 'pe', 
+                'pen_cond': 'pen_cond' 
+            };
+            const key = keyMap[calcType] || calcType;
+            
+            // Сохраняем значение
+            currentInspection.checks[checkId].values[key] = value;
+            
+            // Дополнительная проверка: если это rzu, rho или pen, сохраняем также в отдельное поле
+            // для надёжности
+            if (calcType === 'rzu' || calcType === 'rho' || calcType === 'pen') {
+                currentInspection.checks[checkId].values['_' + calcType] = value;
+            }
+            
+            console.log(`💾 Сохранено значение: ${key} = ${value} для проверки ${checkId}`);
 
             let result = null;
 
@@ -1529,6 +1706,7 @@
                         currentInspection.checks[checkId].status = 'fail';
                     }
                     currentInspection.updated = new Date().toISOString();
+                    updateProgress();
                     saveInspectionToDB(currentInspection);
                     updateStatusBadge(checkId);
                     return;
@@ -1670,6 +1848,7 @@
                         currentInspection.checks[checkId].status = 'fail';
                     }
                     currentInspection.updated = new Date().toISOString();
+                    updateProgress();
                     saveInspectionToDB(currentInspection);
                     updateStatusBadge(checkId);
                     return;
@@ -1730,6 +1909,57 @@
         }
 
         // ============================================================
+        //  8.1. ОБНОВЛЕНИЕ ПРОГРЕСС-БАРА
+        // ============================================================
+
+        function updateProgress() {
+            const total = CHECKLIST_TEMPLATE.length;
+            let pass = 0, fail = 0, pending = 0;
+            
+            for (const check of CHECKLIST_TEMPLATE) {
+                const data = currentInspection.checks[check.id];
+                if (data) {
+                    if (data.status === 'pass') pass++;
+                    else if (data.status === 'fail') fail++;
+                    else pending++;
+                } else {
+                    pending++;
+                }
+            }
+            
+            const done = pass + fail;
+            const percent = Math.round((done / total) * 100);
+            
+            // Обновляем элементы
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+            const progressStats = document.getElementById('progressStats');
+            const passCount = document.getElementById('passCount');
+            const failCount = document.getElementById('failCount');
+            const pendingCount = document.getElementById('pendingCount');
+            
+            if (progressBar) progressBar.style.width = percent + '%';
+            if (progressText) progressText.textContent = percent + '%';
+            if (progressStats) progressStats.textContent = `${done} из ${total} проверено`;
+            if (passCount) passCount.textContent = pass;
+            if (failCount) failCount.textContent = fail;
+            if (pendingCount) pendingCount.textContent = pending;
+            
+            // Меняем цвет прогресс-бара в зависимости от результата
+            if (progressBar) {
+                if (fail > 0 && pass > 0) {
+                    progressBar.style.background = 'linear-gradient(90deg, #ef4444, #f59e0b, #22c55e)';
+                } else if (fail > 0) {
+                    progressBar.style.background = '#ef4444';
+                } else if (done === total && pass === total) {
+                    progressBar.style.background = '#22c55e';
+                } else {
+                    progressBar.style.background = 'linear-gradient(90deg, #3b82f6, #22c55e)';
+                }
+            }
+        }
+
+        // ============================================================
         //  9. ОБРАБОТКА СОБЫТИЙ
         // ============================================================
 
@@ -1744,7 +1974,18 @@
             const checkId = idParts[2];
 
             const value = parseFloat(target.value);
-            if (isNaN(value) || value <= 0) {
+            
+            // Сохраняем значение даже если оно 0 (для корректного восстановления)
+            if (isNaN(value)) {
+                const resultDiv = document.getElementById(`calc_${calcType}_result_${checkId}`);
+                if (resultDiv) resultDiv.innerHTML = '';
+                return;
+            }
+            
+            // Для rzu, rho, pen разрешаем значение 0 (пользователь может ввести 0.25)
+            // Для остальных типов проверяем > 0
+            const allowZero = ['rzu', 'rho', 'pen'].includes(calcType);
+            if (!allowZero && value <= 0) {
                 const resultDiv = document.getElementById(`calc_${calcType}_result_${checkId}`);
                 if (resultDiv) resultDiv.innerHTML = '';
                 return;
@@ -1770,6 +2011,113 @@
             }
         });
 
+        // Обработчик выбора материала заземлителей
+        document.addEventListener('change', function(e) {
+            const target = e.target;
+            if (target.name === 'electrodeMaterial') {
+                selectedMaterial = target.value;
+                // Сохраняем в localStorage
+                localStorage.setItem('selectedMaterial', selectedMaterial);
+                // Обновляем все расчёты, которые зависят от материала
+                // Находим все поля ввода и пересчитываем их
+                document.querySelectorAll('.calc-row input[type="number"]').forEach(input => {
+                    if (input.id.startsWith('calc_vert_')) {
+                        const checkId = input.id.split('_')[2];
+                        const value = parseFloat(input.value);
+                        if (!isNaN(value) && value > 0) {
+                            updateCalcResult(checkId, 'vert', value);
+                        }
+                    }
+                    if (input.id.startsWith('calc_hor_sec_')) {
+                        const checkId = input.id.split('_')[3];
+                        const value = parseFloat(input.value);
+                        if (!isNaN(value) && value > 0) {
+                            updateCalcResult(checkId, 'hor_sec', value);
+                        }
+                    }
+                    if (input.id.startsWith('calc_hor_thick_')) {
+                        const checkId = input.id.split('_')[3];
+                        const value = parseFloat(input.value);
+                        if (!isNaN(value) && value > 0) {
+                            updateCalcResult(checkId, 'hor_thick', value);
+                        }
+                    }
+                    if (input.id.startsWith('calc_earth_')) {
+                        const checkId = input.id.split('_')[2];
+                        const value = parseFloat(input.value);
+                        if (!isNaN(value) && value > 0) {
+                            updateCalcResult(checkId, 'earth', value);
+                        }
+                    }
+                });
+                // Обновляем отображение нормативов в расчётных блоках
+                updateNormDisplay();
+                showSaveIndicator('🔄 Материал изменён');
+            }
+        });
+
+        function updateNormDisplay() {
+            // Обновляем подписи нормативов в зависимости от материала
+            const materialLabels = {
+                'steel': {
+                    vert: 'Сталь ≥16 мм',
+                    horSec: 'Сталь ≥90 мм²',
+                    horThick: 'Сталь ≥3 мм',
+                    earth: 'Сталь ≥50 мм²'
+                },
+                'copper': {
+                    vert: 'Медь ≥12 мм',
+                    horSec: 'Медь ≥50 мм²',
+                    horThick: 'Медь ≥2 мм',
+                    earth: 'Cu ≥6 мм²'
+                },
+                'stainless': {
+                    vert: 'Нерж. ≥16 мм',
+                    horSec: 'Нерж. ≥90 мм²',
+                    horThick: 'Нерж. ≥3 мм',
+                    earth: 'Нерж. ≥50 мм²'
+                }
+            };
+            
+            const labels = materialLabels[selectedMaterial] || materialLabels.steel;
+            
+            // Обновляем нормативы в расчётных блоках
+            document.querySelectorAll('.norm-value').forEach(el => {
+                const parent = el.closest('.calc-row');
+                if (!parent) return;
+                const input = parent.querySelector('input');
+                if (!input) return;
+                const id = input.id;
+                if (id.includes('vert')) {
+                    el.textContent = labels.vert;
+                } else if (id.includes('hor_sec')) {
+                    el.textContent = labels.horSec;
+                } else if (id.includes('hor_thick')) {
+                    el.textContent = labels.horThick;
+                } else if (id.includes('earth')) {
+                    el.textContent = labels.earth;
+                }
+            });
+        }
+
+        // Загрузка сохранённого материала
+        function loadMaterialFromStorage() {
+            const saved = localStorage.getItem('selectedMaterial');
+            if (saved && ['steel', 'copper', 'stainless'].includes(saved)) {
+                selectedMaterial = saved;
+                const radio = document.querySelector(`input[name="electrodeMaterial"][value="${saved}"]`);
+                if (radio) radio.checked = true;
+                // Обновляем стили label
+                document.querySelectorAll('label[for*="material"]').forEach(label => {
+                    label.style.borderColor = '#cbd5e1';
+                });
+                const selectedLabel = document.getElementById(`material${saved.charAt(0).toUpperCase() + saved.slice(1)}Label`);
+                if (selectedLabel) {
+                    selectedLabel.style.borderColor = '#3b82f6';
+                }
+            }
+        }
+
         // ============================================================
         //  10. УПРАВЛЕНИЕ СТАТУСАМИ
         // ============================================================
@@ -1781,6 +2129,7 @@
             currentInspection.checks[checkId].status = status;
             currentInspection.updated = new Date().toISOString();
             updateStatusBadge(checkId);
+            updateProgress(); 
             saveInspectionToDB(currentInspection);
         }
 
@@ -1821,7 +2170,7 @@
                     'Rзу (Ом)', 'ρ (Ом·м)', 'Повторное PEN (Ом)',
                     'Диаметр (мм)', 'Сечение полосы (мм²)', 'Толщина (мм)',
                     'К ГЗШ (мм²)', 'PE (мм²)', 'PEN (мм²)',
-                    'Фото', 'Норматив'
+                    'Фото', 'Норматив', 'Материал ЗУ'
                 ]);
 
                 CHECKLIST_TEMPLATE.forEach((check, index) => {
@@ -1836,9 +2185,10 @@
                         check.description,
                         statusLabel,
                         data.comment || '',
-                        data.values.rzu || '',
-                        data.values.rho || '',
-                        data.values.pen || '',
+                        // Используем measurementValues для rzu, rho, pen если они есть в data.values
+                        check.id === 'meas_1' ? (data.values.rzu !== undefined ? data.values.rzu : (measurementValues.rzu !== null ? measurementValues.rzu : '')) : (data.values.rzu || ''),
+                        check.id === 'meas_2' ? (data.values.rho !== undefined ? data.values.rho : (measurementValues.rho !== null ? measurementValues.rho : '')) : (data.values.rho || ''),
+                        check.id === 'meas_3' ? (data.values.pen !== undefined ? data.values.pen : (measurementValues.pen !== null ? measurementValues.pen : '')) : (data.values.pen || ''),
                         data.values.vert || '',
                         data.values.hor_sec || '',
                         data.values.hor_thick || '',
@@ -1846,8 +2196,10 @@
                         data.values.pe || '',
                         data.values.pen_cond || '',
                         (data.photos || []).length,
-                        check.hasCalc ? getNormText(check.calcType) : ''
+                        check.hasCalc ? getNormText(check.calcType) : '',
+                        selectedMaterial ? getMaterialName(selectedMaterial) : ''
                     ];
+
                     excelRows.push(row);
                 });
 
@@ -2214,6 +2566,37 @@
                 });
 
                 renderChecklist();
+                updateProgress();
+
+                // Восстанавливаем значения в полях ввода после рендеринга
+                // Увеличиваем задержку до 500 мс для полной загрузки DOM
+                setTimeout(() => {
+                    console.log('🔄 Восстановление значений полей ввода...');
+                    let restoredCount = 0;
+                    for (const [checkId, data] of Object.entries(currentInspection.checks)) {
+                        if (data.values) {
+                            for (const [key, val] of Object.entries(data.values)) {
+                                // Пропускаем служебные ключи
+                                if (key === '_calcStatus') continue;
+                                
+                                // Пробуем найти поле ввода по ID
+                                const input = document.getElementById(`calc_${key}_${checkId}`);
+                                if (input && val !== undefined && val !== null && val !== '') {
+                                    input.value = val;
+                                    restoredCount++;
+                                    // Триггерим пересчёт
+                                    const event = new Event('input', { bubbles: true });
+                                    input.dispatchEvent(event);
+                                    console.log(`  ✅ Восстановлено: calc_${key}_${checkId} = ${val}`);
+                                } else {
+                                    console.log(`  ⚠️ Поле не найдено: calc_${key}_${checkId}`);
+                                }
+                            }
+                        }
+                    }
+                    console.log(`✅ Восстановлено ${restoredCount} значений`);
+                }, 500);
+
                 document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
                 document.getElementById('step2').classList.add('active');
 
@@ -2364,6 +2747,41 @@
                 // Инициализируем базу данных
                 await initDB();
                 
+                loadMaterialFromStorage();
+                
+                // ===== ВОССТАНОВЛЕНИЕ ИЗМЕРЕНИЙ ИЗ localStorage =====
+                // Загружаем сохранённые значения измерений
+                const savedRzu = localStorage.getItem('measurement_rzu');
+                const savedRho = localStorage.getItem('measurement_rho');
+                const savedPen = localStorage.getItem('measurement_pen');
+                
+                if (savedRzu !== null) {
+                    measurementValues.rzu = parseFloat(savedRzu);
+                    console.log('📂 Восстановлено Rzu:', measurementValues.rzu);
+                }
+                if (savedRho !== null) {
+                    measurementValues.rho = parseFloat(savedRho);
+                    console.log('📂 Восстановлено Rho:', measurementValues.rho);
+                }
+                if (savedPen !== null) {
+                    measurementValues.pen = parseFloat(savedPen);
+                    console.log('📂 Восстановлено PEN:', measurementValues.pen);
+                }
+                // ===== КОНЕЦ ВОССТАНОВЛЕНИЯ =====            
+                
+                // Проверяем, есть ли сохранённые значения в currentInspection
+                // для восстановления после обновления страницы
+                const savedState = localStorage.getItem('lastActiveInspection');
+                if (savedState) {
+                    try {
+                        const state = JSON.parse(savedState);
+                        if (state && state.inspectionId) {
+                            console.log('📂 Найдена сохранённая проверка:', state.inspectionId);
+                            // Не загружаем автоматически, wait for loadInspection
+                        }
+                    } catch(e) {}
+                }
+
                 // Проверяем, есть ли ID для загрузки в URL
                 const params = new URLSearchParams(window.location.search);
                 const loadId = params.get('load');
@@ -2525,15 +2943,77 @@
         // ============================================================
 
         // Сохраняем состояние перед закрытием страницы
+        // Сохраняем состояние перед закрытием страницы
         window.addEventListener('beforeunload', function() {
+
+            const rzuInput = document.getElementById('calc_rzu_meas_1');
+            const rhoInput = document.getElementById('calc_rho_meas_2');
+            const penInput = document.getElementById('calc_pen_meas_3');
+            
+            if (rzuInput && rzuInput.value) {
+                const val = parseFloat(rzuInput.value);
+                if (!isNaN(val)) {
+                    measurementValues.rzu = val;
+                    localStorage.setItem('measurement_rzu', val);
+                    console.log('💾 Перед закрытием сохранено Rzu:', val);
+                }
+            }
+            if (rhoInput && rhoInput.value) {
+                const val = parseFloat(rhoInput.value);
+                if (!isNaN(val)) {
+                    measurementValues.rho = val;
+                    localStorage.setItem('measurement_rho', val);
+                    console.log('💾 Перед закрытием сохранено Rho:', val);
+                }
+            }
+            if (penInput && penInput.value) {
+                const val = parseFloat(penInput.value);
+                if (!isNaN(val)) {
+                    measurementValues.pen = val;
+                    localStorage.setItem('measurement_pen', val);
+                    console.log('💾 Перед закрытием сохранено PEN:', val);
+                }
+            }
+
             if (currentInspection && currentInspection.id) {
+                // Принудительно сохраняем все значения из полей ввода
+                // перед закрытием страницы
+                document.querySelectorAll('.calc-row input[type="number"]').forEach(input => {
+                    if (input.id) {
+                        const idParts = input.id.split('_');
+                        if (idParts.length === 3) {
+                            const calcType = idParts[1];
+                            const checkId = idParts[2];
+                            const value = parseFloat(input.value);
+                            if (!isNaN(value)) {
+                                if (!currentInspection.checks[checkId]) {
+                                    currentInspection.checks[checkId] = { 
+                                        status: 'pending', 
+                                        comment: '', 
+                                        photos: [], 
+                                        values: {} 
+                                    };
+                                }
+                                const keyMap = { 
+                                    'rzu': 'rzu', 'rho': 'rho', 'pen': 'pen', 
+                                    'vert': 'vert', 'hor_sec': 'hor_sec', 
+                                    'hor_thick': 'hor_thick', 'earth': 'earth', 
+                                    'pe': 'pe', 'pen_cond': 'pen_cond' 
+                                };
+                                const key = keyMap[calcType] || calcType;
+                                currentInspection.checks[checkId].values[key] = value;
+                            }
+                        }
+                    }
+                });
                 // Сохраняем в localStorage
                 saveLastActiveState();
                 // И в IndexedDB
                 saveInspectionToDB(currentInspection);
+                console.log('💾 Данные сохранены перед закрытием');
             }
         });
-
+        
         // Сохраняем состояние при сворачивании приложения (мобильные)
         document.addEventListener('visibilitychange', function() {
             if (document.visibilityState === 'hidden') {
