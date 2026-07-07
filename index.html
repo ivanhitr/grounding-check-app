@@ -1389,39 +1389,47 @@
             
             // ===== ВОССТАНОВЛЕНИЕ ЗНАЧЕНИЙ ИЗМЕРЕНИЙ В ПОЛЯХ ВВОДА =====
             // Это необходимо для отображения сохранённых значений rzu, rho, pen
-            setTimeout(() => {
-                // Восстанавливаем Rzu
-                if (measurementValues.rzu !== null) {
-                    const input = document.getElementById('calc_rzu_meas_1');
-                    if (input) {
-                        input.value = measurementValues.rzu;
-                        const event = new Event('input', { bubbles: true });
-                        input.dispatchEvent(event);
-                        console.log('🔄 Восстановлен Rzu в поле:', measurementValues.rzu);
+            // Используем несколько попыток
+            function restoreMeasurements(attempt) {
+                console.log(`🔄 Попытка восстановления измерений в renderChecklist #${attempt}...`);
+                let allFound = true;
+                
+                const measurements = [
+                    { id: 'calc_rzu_meas_1', value: measurementValues.rzu, name: 'Rzu' },
+                    { id: 'calc_rho_meas_2', value: measurementValues.rho, name: 'Rho' },
+                    { id: 'calc_pen_meas_3', value: measurementValues.pen, name: 'PEN' }
+                ];
+                
+                for (const meas of measurements) {
+                    if (meas.value !== null && meas.value !== undefined) {
+                        const input = document.getElementById(meas.id);
+                        if (input) {
+                            input.value = meas.value;
+                            const event = new Event('input', { bubbles: true });
+                            input.dispatchEvent(event);
+                            console.log(`  ✅ Восстановлен ${meas.name} в поле:`, meas.value);
+                        } else {
+                            allFound = false;
+                            console.log(`  ⚠️ Поле не найдено: ${meas.id}`);
+                        }
                     }
                 }
-                // Восстанавливаем Rho
-                if (measurementValues.rho !== null) {
-                    const input = document.getElementById('calc_rho_meas_2');
-                    if (input) {
-                        input.value = measurementValues.rho;
-                        const event = new Event('input', { bubbles: true });
-                        input.dispatchEvent(event);
-                        console.log('🔄 Восстановлен Rho в поле:', measurementValues.rho);
-                    }
+                
+                // Если не все поля найдены и попыток меньше 10 — повторяем
+                if (!allFound && attempt < 10) {
+                    console.log(`⏳ Повтор через 300 мс...`);
+                    setTimeout(() => restoreMeasurements(attempt + 1), 300);
+                } else if (!allFound) {
+                    console.warn(`⚠️ Не удалось найти все поля для измерений после ${attempt} попыток`);
+                } else {
+                    console.log(`✅ Все измерения восстановлены`);
                 }
-                // Восстанавливаем PEN
-                if (measurementValues.pen !== null) {
-                    const input = document.getElementById('calc_pen_meas_3');
-                    if (input) {
-                        input.value = measurementValues.pen;
-                        const event = new Event('input', { bubbles: true });
-                        input.dispatchEvent(event);
-                        console.log('🔄 Восстановлен PEN в поле:', measurementValues.pen);
-                    }
-                }
-            }, 300);
-            // ===== КОНЕЦ ВОССТАНОВЛЕНИЯ =====             
+            }
+            
+            // Запускаем восстановление с первой попытки через 200 мс
+            setTimeout(() => restoreMeasurements(1), 200);
+            // ===== КОНЕЦ ВОССТАНОВЛЕНИЯ =====
+
         }
 
         function buildPhotoSection(checkId, photos) {
@@ -1621,6 +1629,27 @@
         // ============================================================
 
         function updateCalcResult(checkId, calcType, value) {
+
+            // ===== ПРОВЕРКА: ЕСЛИ НЕТ АКТИВНОЙ ПРОВЕРКИ — СОЗДАЁМ =====
+            if (!currentInspection || !currentInspection.id) {
+                console.warn('⚠️ Нет активной проверки, создаём временную');
+                // Создаём временную проверку
+                currentInspection = {
+                    id: 'temp_' + Date.now(),
+                    objectName: 'Временная проверка',
+                    objectAddress: '',
+                    inspectorName: '',
+                    inspectionDate: '',
+                    checks: {},
+                    created: new Date().toISOString(),
+                    updated: new Date().toISOString(),
+                };
+                CHECKLIST_TEMPLATE.forEach(check => {
+                    currentInspection.checks[check.id] = { status: 'pending', comment: '', photos: [], values: {} };
+                });
+            }
+            // ===== КОНЕЦ ПРОВЕРКИ =====
+
             if (calcType === 'rzu') {
                 measurementValues.rzu = value;
                 localStorage.setItem('measurement_rzu', value);
@@ -2138,6 +2167,46 @@
         // ============================================================
 
         async function exportInspection() {
+
+            const rzuInput = document.getElementById('calc_rzu_meas_1');
+            const rhoInput = document.getElementById('calc_rho_meas_2');
+            const penInput = document.getElementById('calc_pen_meas_3');
+            
+            if (rzuInput && rzuInput.value) {
+                const val = parseFloat(rzuInput.value);
+                if (!isNaN(val)) {
+                    measurementValues.rzu = val;
+                    localStorage.setItem('measurement_rzu', val);
+                    // Также сохраняем в currentInspection
+                    if (currentInspection.checks['meas_1']) {
+                        currentInspection.checks['meas_1'].values.rzu = val;
+                    }
+                    console.log('📤 Перед экспортом сохранено Rzu:', val);
+                }
+            }
+            if (rhoInput && rhoInput.value) {
+                const val = parseFloat(rhoInput.value);
+                if (!isNaN(val)) {
+                    measurementValues.rho = val;
+                    localStorage.setItem('measurement_rho', val);
+                    if (currentInspection.checks['meas_2']) {
+                        currentInspection.checks['meas_2'].values.rho = val;
+                    }
+                    console.log('📤 Перед экспортом сохранено Rho:', val);
+                }
+            }
+            if (penInput && penInput.value) {
+                const val = parseFloat(penInput.value);
+                if (!isNaN(val)) {
+                    measurementValues.pen = val;
+                    localStorage.setItem('measurement_pen', val);
+                    if (currentInspection.checks['meas_3']) {
+                        currentInspection.checks['meas_3'].values.pen = val;
+                    }
+                    console.log('📤 Перед экспортом сохранено PEN:', val);
+                }
+            }
+
             if (!currentInspection.objectName) {
                 showMessage('Сначала заполните данные объекта!');
                 return;
@@ -2179,16 +2248,62 @@
                     const statusMap = { 'pass': 'ГОДЕН', 'fail': 'БРАК', 'pending': 'НЕ ПРОВЕРЕНО' };
                     const statusLabel = statusMap[data.status] || statusMap.pending;
 
+                    // Получаем значения для измерений (Rзу, ρ, PEN)
+                    let rzuValue = '';
+                    let rhoValue = '';
+                    let penValue = '';
+                    
+                    if (check.id === 'meas_1') {
+                        // Rзу: сначала из data.values, потом из measurementValues, потом из localStorage
+                        rzuValue = data.values.rzu !== undefined && data.values.rzu !== '' && data.values.rzu !== null 
+                            ? data.values.rzu 
+                            : (measurementValues.rzu !== null && measurementValues.rzu !== undefined 
+                                ? measurementValues.rzu 
+                                : (localStorage.getItem('measurement_rzu') || ''));
+                        // Если всё ещё пусто, пробуем найти в поле ввода
+                        if (!rzuValue || rzuValue === '') {
+                            const input = document.getElementById('calc_rzu_meas_1');
+                            if (input && input.value) {
+                                rzuValue = input.value;
+                            }
+                        }
+                    } else if (check.id === 'meas_2') {
+                        // ρ: сначала из data.values, потом из measurementValues, потом из localStorage
+                        rhoValue = data.values.rho !== undefined && data.values.rho !== '' && data.values.rho !== null 
+                            ? data.values.rho 
+                            : (measurementValues.rho !== null && measurementValues.rho !== undefined 
+                                ? measurementValues.rho 
+                                : (localStorage.getItem('measurement_rho') || ''));
+                        if (!rhoValue || rhoValue === '') {
+                            const input = document.getElementById('calc_rho_meas_2');
+                            if (input && input.value) {
+                                rhoValue = input.value;
+                            }
+                        }
+                    } else if (check.id === 'meas_3') {
+                        // PEN: сначала из data.values, потом из measurementValues, потом из localStorage
+                        penValue = data.values.pen !== undefined && data.values.pen !== '' && data.values.pen !== null 
+                            ? data.values.pen 
+                            : (measurementValues.pen !== null && measurementValues.pen !== undefined 
+                                ? measurementValues.pen 
+                                : (localStorage.getItem('measurement_pen') || ''));
+                        if (!penValue || penValue === '') {
+                            const input = document.getElementById('calc_pen_meas_3');
+                            if (input && input.value) {
+                                penValue = input.value;
+                            }
+                        }
+                    }
+
                     const row = [
                         index + 1,
                         check.name,
                         check.description,
                         statusLabel,
                         data.comment || '',
-                        // Используем measurementValues для rzu, rho, pen если они есть в data.values
-                        check.id === 'meas_1' ? (data.values.rzu !== undefined ? data.values.rzu : (measurementValues.rzu !== null ? measurementValues.rzu : '')) : (data.values.rzu || ''),
-                        check.id === 'meas_2' ? (data.values.rho !== undefined ? data.values.rho : (measurementValues.rho !== null ? measurementValues.rho : '')) : (data.values.rho || ''),
-                        check.id === 'meas_3' ? (data.values.pen !== undefined ? data.values.pen : (measurementValues.pen !== null ? measurementValues.pen : '')) : (data.values.pen || ''),
+                        check.id === 'meas_1' ? rzuValue : (data.values.rzu || ''),
+                        check.id === 'meas_2' ? rhoValue : (data.values.rho || ''),
+                        check.id === 'meas_3' ? penValue : (data.values.pen || ''),
                         data.values.vert || '',
                         data.values.hor_sec || '',
                         data.values.hor_thick || '',
@@ -2202,6 +2317,25 @@
 
                     excelRows.push(row);
                 });
+
+                // ===== ОТЛАДОЧНЫЙ ВЫВОД ДЛЯ ИЗМЕРЕНИЙ =====
+                // Выводим в консоль текущие значения для проверки
+                if (check.id === 'meas_1') {
+                    console.log('📊 Rzu: data.values.rzu =', data.values.rzu, 
+                                'measurementValues.rzu =', measurementValues.rzu,
+                                'localStorage =', localStorage.getItem('measurement_rzu'));
+                }
+                if (check.id === 'meas_2') {
+                    console.log('📊 Rho: data.values.rho =', data.values.rho, 
+                                'measurementValues.rho =', measurementValues.rho,
+                                'localStorage =', localStorage.getItem('measurement_rho'));
+                }
+                if (check.id === 'meas_3') {
+                    console.log('📊 PEN: data.values.pen =', data.values.pen, 
+                                'measurementValues.pen =', measurementValues.pen,
+                                'localStorage =', localStorage.getItem('measurement_pen'));
+                }
+                // ===== КОНЕЦ ОТЛАДОЧНОГО ВЫВОДА =====
 
                 // Добавляем итоговую строку
                 let passCount = 0,
@@ -2412,6 +2546,18 @@
         // ============================================================
 
         function startNewInspection() {
+
+            measurementValues.rzu = null;
+            measurementValues.rho = null;
+            measurementValues.pen = null;
+            
+            // Очищаем localStorage
+            localStorage.removeItem('measurement_rzu');
+            localStorage.removeItem('measurement_rho');
+            localStorage.removeItem('measurement_pen');
+            
+            console.log('🧹 Измерения очищены для новой проверки');
+            
             const name = document.getElementById('objectName').value.trim();
             if (!name) {
                 showMessage('Введите название объекта!');
@@ -2428,6 +2574,26 @@
                 created: new Date().toISOString(),
                 updated: new Date().toISOString(),
             };
+
+            // ===== ОЧИСТКА ПОЛЕЙ ВВОДА В ФОРМЕ =====
+            // Очищаем поля ввода измерений, чтобы они не отображали старые значения
+            const rzuInput = document.getElementById('calc_rzu_meas_1');
+            const rhoInput = document.getElementById('calc_rho_meas_2');
+            const penInput = document.getElementById('calc_pen_meas_3');
+            
+            if (rzuInput) rzuInput.value = '';
+            if (rhoInput) rhoInput.value = '';
+            if (penInput) penInput.value = '';
+            
+            // Также очищаем результаты расчётов
+            const rzuResult = document.getElementById('calc_rzu_result_meas_1');
+            const rhoResult = document.getElementById('calc_rho_result_meas_2');
+            const penResult = document.getElementById('calc_pen_result_meas_3');
+            
+            if (rzuResult) rzuResult.innerHTML = '';
+            if (rhoResult) rhoResult.innerHTML = '';
+            if (penResult) penResult.innerHTML = '';
+            // ===== КОНЕЦ ОЧИСТКИ =====
 
             CHECKLIST_TEMPLATE.forEach(check => {
                 currentInspection.checks[check.id] = { status: 'pending', comment: '', photos: [], values: {} };
@@ -2549,6 +2715,17 @@
         }
 
         function loadInspection(id) {
+
+            measurementValues.rzu = null;
+            measurementValues.rho = null;
+            measurementValues.pen = null;
+            
+            // Не удаляем из localStorage, т.к. там могут быть данные для этой проверки
+            // Они будут восстановлены из сохранённой проверки
+            console.log('🔄 Измерения очищены перед загрузкой проверки');
+            // ===== КОНЕЦ ОЧИСТКИ =====
+
+            
             loadInspectionsFromDB().then(list => {
                 const found = list.find(item => item.id === id);
                 if (!found) {
@@ -2557,6 +2734,29 @@
                 }
 
                 currentInspection = found;
+
+                // ===== ВОССТАНОВЛЕНИЕ ИЗМЕРЕНИЙ ИЗ ДАННЫХ ПРОВЕРКИ =====
+                // Восстанавливаем значения измерений из загруженной проверки
+                const meas1 = currentInspection.checks['meas_1'];
+                const meas2 = currentInspection.checks['meas_2'];
+                const meas3 = currentInspection.checks['meas_3'];
+                
+                if (meas1 && meas1.values && meas1.values.rzu !== undefined) {
+                    measurementValues.rzu = meas1.values.rzu;
+                    localStorage.setItem('measurement_rzu', meas1.values.rzu);
+                    console.log('📂 Восстановлен Rzu из проверки:', meas1.values.rzu);
+                }
+                if (meas2 && meas2.values && meas2.values.rho !== undefined) {
+                    measurementValues.rho = meas2.values.rho;
+                    localStorage.setItem('measurement_rho', meas2.values.rho);
+                    console.log('📂 Восстановлен Rho из проверки:', meas2.values.rho);
+                }
+                if (meas3 && meas3.values && meas3.values.pen !== undefined) {
+                    measurementValues.pen = meas3.values.pen;
+                    localStorage.setItem('measurement_pen', meas3.values.pen);
+                    console.log('📂 Восстановлен PEN из проверки:', meas3.values.pen);
+                }
+                // ===== КОНЕЦ ВОССТАНОВЛЕНИЯ =====
 
                 CHECKLIST_TEMPLATE.forEach(check => {
                     if (!currentInspection.checks[check.id]) {
@@ -2569,33 +2769,84 @@
                 updateProgress();
 
                 // Восстанавливаем значения в полях ввода после рендеринга
-                // Увеличиваем задержку до 500 мс для полной загрузки DOM
-                setTimeout(() => {
-                    console.log('🔄 Восстановление значений полей ввода...');
+                // Используем несколько попыток с увеличенной задержкой
+                // Восстанавливаем значения в полях ввода с многократными попытками
+                function restoreAllValues(attempt) {
+                    console.log(`🔄 Попытка восстановления #${attempt}...`);
+                    let allFound = true;
                     let restoredCount = 0;
+                    
+                    // 1. Сначала восстанавливаем измерения (rzu, rho, pen)
+                    const measMap = {
+                        'rzu': 'calc_rzu_meas_1',
+                        'rho': 'calc_rho_meas_2',
+                        'pen': 'calc_pen_meas_3'
+                    };
+                    
+                    for (const [key, fieldId] of Object.entries(measMap)) {
+                        // Проверяем в measurementValues
+                        let val = measurementValues[key];
+                        // Если нет, проверяем в localStorage
+                        if (val === null || val === undefined) {
+                            const saved = localStorage.getItem('measurement_' + key);
+                            if (saved !== null) {
+                                val = parseFloat(saved);
+                                measurementValues[key] = val;
+                                console.log(`📂 Загружено ${key} из localStorage:`, val);
+                            }
+                        }
+                        // Если есть значение
+                        if (val !== null && val !== undefined) {
+                            const input = document.getElementById(fieldId);
+                            if (input) {
+                                input.value = val;
+                                restoredCount++;
+                                const event = new Event('input', { bubbles: true });
+                                input.dispatchEvent(event);
+                                console.log(`  ✅ Восстановлено: ${fieldId} = ${val}`);
+                            } else {
+                                allFound = false;
+                                console.log(`  ⚠️ Поле не найдено: ${fieldId}`);
+                            }
+                        }
+                    }
+                    
+                    // 2. Восстанавливаем остальные значения из currentInspection.checks
                     for (const [checkId, data] of Object.entries(currentInspection.checks)) {
                         if (data.values) {
                             for (const [key, val] of Object.entries(data.values)) {
-                                // Пропускаем служебные ключи
-                                if (key === '_calcStatus') continue;
+                                if (key === '_calcStatus' || key.startsWith('_')) continue;
+                                // Пропускаем измерения, они уже обработаны
+                                if (['rzu', 'rho', 'pen'].includes(key) && ['meas_1', 'meas_2', 'meas_3'].includes(checkId)) continue;
                                 
-                                // Пробуем найти поле ввода по ID
                                 const input = document.getElementById(`calc_${key}_${checkId}`);
                                 if (input && val !== undefined && val !== null && val !== '') {
                                     input.value = val;
                                     restoredCount++;
-                                    // Триггерим пересчёт
                                     const event = new Event('input', { bubbles: true });
                                     input.dispatchEvent(event);
                                     console.log(`  ✅ Восстановлено: calc_${key}_${checkId} = ${val}`);
-                                } else {
-                                    console.log(`  ⚠️ Поле не найдено: calc_${key}_${checkId}`);
                                 }
                             }
                         }
                     }
+                    
                     console.log(`✅ Восстановлено ${restoredCount} значений`);
-                }, 500);
+                    
+                    // Если не все поля найдены и попыток меньше 15 — повторяем
+                    if (!allFound && attempt < 15) {
+                        console.log(`⏳ Повтор через 400 мс...`);
+                        setTimeout(() => restoreAllValues(attempt + 1), 400);
+                    } else if (!allFound) {
+                        console.warn(`⚠️ Не удалось найти все поля после ${attempt} попыток`);
+                    } else {
+                        console.log(`✅ Все значения восстановлены`);
+                    }
+                }
+                
+                // Запускаем восстановление с первой попытки через 300 мс
+                setTimeout(() => restoreAllValues(1), 300);
+                
 
                 document.querySelectorAll('.step').forEach(s => s.classList.remove('active'));
                 document.getElementById('step2').classList.add('active');
@@ -2747,28 +2998,29 @@
                 // Инициализируем базу данных
                 await initDB();
                 
+               
                 loadMaterialFromStorage();
                 
-                // ===== ВОССТАНОВЛЕНИЕ ИЗМЕРЕНИЙ ИЗ localStorage =====
-                // Загружаем сохранённые значения измерений
+                // ===== ПРИНУДИТЕЛЬНОЕ ВОССТАНОВЛЕНИЕ ИЗМЕРЕНИЙ =====
+                // Загружаем значения из localStorage, если они есть
                 const savedRzu = localStorage.getItem('measurement_rzu');
                 const savedRho = localStorage.getItem('measurement_rho');
                 const savedPen = localStorage.getItem('measurement_pen');
                 
                 if (savedRzu !== null) {
                     measurementValues.rzu = parseFloat(savedRzu);
-                    console.log('📂 Восстановлено Rzu:', measurementValues.rzu);
+                    console.log('📂 Загружено Rzu из localStorage:', measurementValues.rzu);
                 }
                 if (savedRho !== null) {
                     measurementValues.rho = parseFloat(savedRho);
-                    console.log('📂 Восстановлено Rho:', measurementValues.rho);
+                    console.log('📂 Загружено Rho из localStorage:', measurementValues.rho);
                 }
                 if (savedPen !== null) {
                     measurementValues.pen = parseFloat(savedPen);
-                    console.log('📂 Восстановлено PEN:', measurementValues.pen);
+                    console.log('📂 Загружено PEN из localStorage:', measurementValues.pen);
                 }
-                // ===== КОНЕЦ ВОССТАНОВЛЕНИЯ =====            
-                
+                // ===== КОНЕЦ ПРИНУДИТЕЛЬНОГО ВОССТАНОВЛЕНИЯ =====
+
                 // Проверяем, есть ли сохранённые значения в currentInspection
                 // для восстановления после обновления страницы
                 const savedState = localStorage.getItem('lastActiveInspection');
